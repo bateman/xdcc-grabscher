@@ -1,5 +1,8 @@
-# Build XG with modern Mono
-FROM mono:6.12 AS build
+# Build XG with modern Mono. The output is CIL (every project is AnyCPU),
+# so this stage and the db4o one run on the builder's own platform and only
+# the runtime stage, which runs nothing, is taken per target platform:
+# arm64 needs no emulation.
+FROM --platform=$BUILDPLATFORM mono:6.12 AS build
 
 WORKDIR /src
 
@@ -23,7 +26,7 @@ RUN mono /tmp/nuget.exe restore XG.sln \
 # The NuGet db4o binary calls the Windows-only FlushFileBuffers API
 # when run under modern Mono. Debian's db4o package contains a
 # Mono-compatible build of the same library.
-FROM debian:bookworm-slim AS db4o
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS db4o
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libdb4o8.0-cil \
