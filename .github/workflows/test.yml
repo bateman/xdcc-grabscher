@@ -1,0 +1,33 @@
+name: Tests
+
+# Builds XG with Mono 6.12, as the Dockerfile does, and runs the web server
+# tests: packet search, the Newznab indexer and the SABnzbd client, the parts
+# a change to the *Arr integration touches.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Web server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Download NuGet
+        run: curl -fsSL -o "$RUNNER_TEMP/nuget.exe" https://dist.nuget.org/win-x86-commandline/latest/nuget.exe
+
+      - name: Build and test
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP:/ci" -w /src mono:6.12 sh -euc '
+            mono /ci/nuget.exe restore XG.sln -PackagesDirectory packages -NonInteractive
+            mono /ci/nuget.exe install NUnit.Runners -Version 2.6.4 -OutputDirectory /ci -NonInteractive
+            xbuild XG.Test/XG.Test.csproj /p:Configuration=Build.Mono /v:minimal
+            mono /ci/NUnit.Runners.2.6.4/tools/nunit-console.exe XG.Test/bin/Build.Mono/XG.Test.dll -nologo -run=XG.Test.Plugin.Webserver
+          '
