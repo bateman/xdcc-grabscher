@@ -41,7 +41,12 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 
 		public List<string> Required { get; private set; }
 		public List<string> Excluded { get; private set; }
-		public List<string> Prefixes { get; private set; }
+
+		/// <summary>
+		/// Groups of tokens of which at least one has to match: release names write the same
+		/// episode as S02E05, 2x05 or 02x05. A token ending in * matches every token starting with it.
+		/// </summary>
+		public List<string[]> AnyOf { get; private set; }
 
 		public int[] Categories { get; private set; }
 
@@ -56,14 +61,14 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		/// </summary>
 		public bool IsRecent
 		{
-			get { return Required.Count == 0 && Prefixes.Count == 0; }
+			get { return Required.Count == 0 && AnyOf.Count == 0; }
 		}
 
 		NewznabRequest()
 		{
 			Required = new List<string>();
 			Excluded = new List<string>();
-			Prefixes = new List<string>();
+			AnyOf = new List<string[]>();
 		}
 
 		/// <summary>
@@ -151,10 +156,13 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 				throw new NewznabException(NewznabException.IncorrectParameter, "Incorrect parameter (season)");
 			}
 
+			string padded = season.ToString("D2", CultureInfo.InvariantCulture);
+			string plain = season.ToString(CultureInfo.InvariantCulture);
+
 			if (string.IsNullOrWhiteSpace(aEpisode))
 			{
-				// season search: match every token starting with S02 (S02, S02E05, ...)
-				Prefixes.Add("s" + season.ToString("D2", CultureInfo.InvariantCulture));
+				// season search: every token starting with S02 (S02, S02E05, ...), 2x or 02x (2x05, 02x05)
+				AnyOf.Add(new[] { "s" + padded + "*", plain + "x*", padded + "x*" }.Distinct().ToArray());
 				return;
 			}
 
@@ -171,7 +179,8 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 			{
 				throw new NewznabException(NewznabException.IncorrectParameter, "Incorrect parameter (ep)");
 			}
-			Required.Add("s" + season.ToString("D2", CultureInfo.InvariantCulture) + "e" + episode.ToString("D2", CultureInfo.InvariantCulture));
+			string ep = episode.ToString("D2", CultureInfo.InvariantCulture);
+			AnyOf.Add(new[] { "s" + padded + "e" + ep, plain + "x" + ep, padded + "x" + ep }.Distinct().ToArray());
 		}
 
 		/// <summary>
