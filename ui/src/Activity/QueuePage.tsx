@@ -44,16 +44,20 @@ function QueuePage() {
             <TableBody>
               {data.map((file) => (
                 <TableRow key={file.guid}>
-                  <TableRowCell className={styles.name}>{file.name}</TableRowCell>
+                  <TableRowCell>
+                    <span className={styles.name}>{file.name}</span>
+                  </TableRowCell>
                   <TableRowCell>{file.arrJob ? file.arrJob.category : 'manual'}</TableRowCell>
                   <TableRowCell>{file.botName}</TableRowCell>
-                  <TableRowCell className={styles.progress}>
-                    <ProgressBar
+                  <TableRowCell>
+                    <div className={styles.progress}>
+                      <ProgressBar
                       progress={percent(file.currentSize, file.size)}
                       title={file.state}
                       kind={kinds.PRIMARY}
                       showText={true}
-                    />
+                      />
+                    </div>
                   </TableRowCell>
                   <TableRowCell>
                     {formatBytes(file.currentSize)} / {formatBytes(file.size)}

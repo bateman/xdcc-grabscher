@@ -103,7 +103,9 @@ function PacketResults({ term }: { term: string }) {
                       title={packet.connected ? 'Bot online' : 'Bot offline'}
                     />
                   </TableRowCell>
-                  <TableRowCell className={styles.name}>{packet.name}</TableRowCell>
+                  <TableRowCell>
+                    <span className={styles.name}>{packet.name}</span>
+                  </TableRowCell>
                   <TableRowCell>{formatBytes(packet.size)}</TableRowCell>
                   <TableRowCell>
                     {packet.botName} #{packet.id}
@@ -163,7 +165,9 @@ function ReleaseResults({ term }: { term: string }) {
           <TableBody>
             {data.map((release) => (
               <TableRow key={release.guid}>
-                <TableRowCell className={styles.name}>{release.title}</TableRowCell>
+                <TableRowCell>
+                  <span className={styles.name}>{release.title}</span>
+                </TableRowCell>
                 <TableRowCell>{formatBytes(release.size)}</TableRowCell>
                 <TableRowCell>
                   {release.botName} #{release.packetId}
