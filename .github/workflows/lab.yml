@@ -1,0 +1,31 @@
+name: Lab
+
+# Runs the real XG against the fake IRC network of tools/lab: the live search of
+# bots that only answer "xdcc search" (check-search.sh), and downloads through the
+# SABnzbd API from good, flaky, refusing, mute, passive and silent bots (check.sh).
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    name: Lab
+    # the 22.04 image comes with Mono 6.12 and Python 3, which the lab needs
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Build
+        run: tools/lab/build.sh HEAD "$RUNNER_TEMP/xg"
+
+      - name: Live search
+        run: tools/lab/check-search.sh "$RUNNER_TEMP/xg"
+
+      - name: Downloads
+        run: tools/lab/check.sh "$RUNNER_TEMP/xg"
