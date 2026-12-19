@@ -34,5 +34,10 @@ namespace XG.Plugin.Irc.Parser
 		public string Nick { get; set; }
 
 		public string Text { get; set; }
+
+		/// <summary>
+		/// Sent to XG alone (a notice or CTCP), not to a channel.
+		/// </summary>
+		public bool Private { get; set; }
 	}
 }

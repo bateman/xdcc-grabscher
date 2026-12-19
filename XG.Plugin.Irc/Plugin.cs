@@ -84,7 +84,8 @@ namespace XG.Plugin.Irc
 
 			foreach (Server server in Servers.All)
 			{
-				if (server.Enabled)
+				// a server a network definition just added is connected already
+				if (server.Enabled && _connections.All(c => c.Server != server))
 				{
 					ServerConnect(server);
 				}

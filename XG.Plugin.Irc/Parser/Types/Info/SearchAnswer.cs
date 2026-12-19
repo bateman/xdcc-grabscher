@@ -25,8 +25,10 @@ using XG.Plugin.Irc.Networks;
 namespace XG.Plugin.Irc.Parser.Types.Info
 {
 	/// <summary>
-	/// Hands the lines of a bot to the live search of its network, which only takes the
-	/// answer of the bot it asked. Runs on the parser thread like the announcements.
+	/// Hands the private lines of a bot to the live search of its network, which only takes the
+	/// answer of the bot it asked. Runs on the parser thread like the announcements; a line it
+	/// takes is not given to the other parsers (a "nothing found, try XDCC LIST" answer would make
+	/// XG ask the bot for its list).
 	/// </summary>
 	public class SearchAnswer : AParser
 	{
@@ -38,7 +40,7 @@ namespace XG.Plugin.Irc.Parser.Types.Info
 		public override bool Parse(Message aMessage)
 		{
 			var find = FindSearch;
-			if (find == null || aMessage.Channel == null)
+			if (find == null || aMessage.Channel == null || !aMessage.Private)
 			{
 				return false;
 			}

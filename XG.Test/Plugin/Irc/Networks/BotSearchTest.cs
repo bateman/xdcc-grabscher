@@ -126,7 +126,8 @@ namespace XG.Test.Plugin.Irc.Networks
 			string bot = AskedBot;
 			string other = bot == "LAB|Serie|01" ? "LAB|Serie|02" : "LAB|Serie|01";
 
-			Assert.IsTrue(_search.OnMessage(_channel, bot, "Sto cercando per \"mobland\"..."));
+			// the header keeps the answer open, but is left to the other parsers
+			Assert.IsFalse(_search.OnMessage(_channel, bot, "Sto cercando per \"mobland\"..."));
 			Assert.IsTrue(_search.OnMessage(_channel, bot, " - Pack #3281 matches, \"MobLand.1x01.Stick.Or.Twist.ITA.AMZN.WEB-DLRip.x264-UBi.mkv\""));
 			Assert.IsTrue(_search.OnMessage(_channel, bot.ToLower(), " - Pack #5661 matches, \"MobLand.2x03.Bonzo.Goes.To.Bitburg.ITA.AMZN.WEB-DLRip.x264-UBi.mkv\""));
 			// lines of others are not part of the answer
@@ -157,7 +158,7 @@ namespace XG.Test.Plugin.Irc.Networks
 		{
 			var request = _search.Request("Nothing Here", new[] { "tv" }).Single();
 			Tick();
-			Assert.IsTrue(_search.OnMessage(_channel, AskedBot, "Sto cercando per \"nothing here\"..."));
+			Assert.IsFalse(_search.OnMessage(_channel, AskedBot, "Sto cercando per \"nothing here\"..."));
 			Assert.IsTrue(_search.OnMessage(_channel, AskedBot, "Mi spiace, non ho trovato nulla. Prova con XDCC LIST"));
 			Assert.IsTrue(request.IsDone);
 			CollectionAssert.IsEmpty(_search.Request("Nothing Here", new[] { "tv" }));
@@ -203,6 +204,31 @@ namespace XG.Test.Plugin.Irc.Networks
 			_search.Tick(() => _users, (bot, text) => { throw new InvalidOperationException("not connected"); });
 			Assert.IsTrue(request.IsDone);
 			Assert.IsNull(_search.Queue.Running);
+		}
+
+		[Test]
+		public void ChannelLinesAreNotTheAnswerTest()
+		{
+			var parser = new XG.Plugin.Irc.Parser.Types.Info.SearchAnswer { FindSearch = s => s == _channel.Parent ? _search : null };
+			var request = _search.Request("MobLand", new[] { "tv" }).Single();
+			Tick();
+			string bot = AskedBot;
+
+			// somebody typed !list, the asked bot posts its summary in the channel: that is no answer
+			Assert.IsFalse(parser.Parse(new XG.Plugin.Irc.Parser.Message { Channel = _channel, Nick = bot, Text = "(XDCC) Packs:(6101) Sends:(0/5) Queues:(0/30) Record:(6736.3kB/s) =iroffer=" }));
+			Assert.IsFalse(parser.Parse(new XG.Plugin.Irc.Parser.Message { Channel = _channel, Nick = bot, Text = " - Pack #1 matches, \"Channel.mkv\"" }));
+			Assert.IsNull(_channel.Bot(bot));
+
+			// so the bot counts as silent, and the other bot of the group is asked
+			Wait(30);
+			Wait(30);
+			Assert.AreEqual(2, _sent.Count);
+			Assert.IsFalse(request.IsDone);
+			Assert.IsTrue(parser.Parse(new XG.Plugin.Irc.Parser.Message { Channel = _channel, Nick = AskedBot, Text = " - Pack #3281 matches, \"MobLand.1x01.mkv\"", Private = true }));
+			Assert.IsNotNull(_channel.Bot(AskedBot).Packet(3281));
+			// the no-result line is taken too, so no other parser reads its "try XDCC LIST"
+			Assert.IsTrue(parser.Parse(new XG.Plugin.Irc.Parser.Message { Channel = _channel, Nick = AskedBot, Text = "Mi spiace, non ho trovato nulla. Prova con XDCC LIST", Private = true }));
+			Assert.IsTrue(request.IsDone);
 		}
 
 		[Test]

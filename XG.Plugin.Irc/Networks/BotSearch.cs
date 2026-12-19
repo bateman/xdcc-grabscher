@@ -181,7 +181,8 @@ namespace XG.Plugin.Irc.Networks
 		}
 
 		/// <summary>
-		/// A message XG received; true if it is a line of the answer XG waits for.
+		/// A private message XG received. Every line of the asked bot keeps its answer open; true
+		/// for a result or no-result line, which nothing else in XG has to read.
 		/// </summary>
 		public bool OnMessage(Model.Domain.Channel aChannel, string aNick, string aText)
 		{
@@ -204,12 +205,14 @@ namespace XG.Plugin.Irc.Networks
 						_packets.AddPacket(aChannel, aNick, id, name, null);
 						_found++;
 					}
+					return true;
 				}
-				else if (_noResult != null && SafeMatch(_noResult, aText).Success)
+				if (_noResult != null && SafeMatch(_noResult, aText).Success)
 				{
 					Finish(true);
+					return true;
 				}
-				return true;
+				return false;
 			}
 		}
 

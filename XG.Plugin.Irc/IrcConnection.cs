@@ -195,13 +195,14 @@ namespace XG.Plugin.Irc
 			LastContact = DateTime.Now;
 		}
 
-		void ClientOnMessage(object sender, EventArgs<Model.Domain.Channel, string, string> e)
+		void ClientOnMessage(object sender, EventArgs<Model.Domain.Channel, string, string, bool> e)
 		{
 			var message = new Message
 			{
 				Channel = e.Value1,
 				Nick = e.Value2,
-				Text = e.Value3
+				Text = e.Value3,
+				Private = e.Value4
 			};
 			Parser.Parse(message);
 

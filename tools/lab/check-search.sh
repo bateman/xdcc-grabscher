@@ -8,7 +8,7 @@
 # or by the RSS feed; a title search asks one bot of the matching group once, and
 # the next episode of the same title comes from that answer; a movie search asks
 # the movie bot; the found episode downloads although the answer had no size; no
-# bot is asked for its version.
+# bot is asked for its version or, after "nothing found, try XDCC LIST", for its list.
 set -euo pipefail
 XG="$1"
 LAB="$(cd "$(dirname "$0")" && pwd)"
@@ -133,3 +133,19 @@ if grep -q "AskForVersion(" "$STATE/xg.log"; then
 	fail "XG asked a bot for its version"
 fi
 ok "no bot was asked for its version"
+
+# "nothing found, try XDCC LIST" must not make XG ask for the list (it would after CommandWaitTime, 15s)
+sleep 20
+list_requests="$(python3 - "$STATE/irc.log" <<'PY'
+import json, sys
+for line in open(sys.argv[1]):
+    try:
+        event = json.loads(line)
+    except ValueError:
+        continue
+    if event.get("event") == "user_privmsg" and "XDCC LIST" in event.get("text", "").upper():
+        print(event["target"] + ": " + event["text"])
+PY
+)"
+[[ -z "$list_requests" ]] || fail "XG asked a bot for its list: $list_requests"
+ok "no bot was asked for its list"
