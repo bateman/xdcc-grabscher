@@ -98,6 +98,9 @@ namespace XG.Plugin.Webserver.Nancy
 		{
 			base.ConfigureConventions(nancyConventions);
 
+			// the new UI's files (UiModule)
+			nancyConventions.StaticContentsConventions.Add(StaticContentConventionBuilder.AddDirectory(UiModule.BasePath, UiModule.Folder));
+
 #if DEBUG && __MonoCS__
 			nancyConventions.StaticContentsConventions.Add(StaticContentConventionBuilder.AddDirectory("Content", "Content"));
 			nancyConventions.StaticContentsConventions.Add(StaticContentConventionBuilder.AddDirectory("fonts", "fonts"));

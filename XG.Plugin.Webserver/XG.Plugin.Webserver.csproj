@@ -176,6 +176,7 @@
     <Compile Include="Nancy\LoginModule.cs" />
     <Compile Include="Nancy\CustomBootstrapper.cs" />
     <Compile Include="Nancy\RedirectModule.cs" />
+    <Compile Include="Nancy\UiModule.cs" />
     <Compile Include="Nancy\Api\ApiModule.cs" />
     <Compile Include="Nancy\Helper.cs" />
     <Compile Include="ASaltedPassword.cs" />

@@ -1,0 +1,33 @@
+# XDCCGetarr web interface
+
+The new web interface, a React + TypeScript single-page app built by Vite.
+XG serves it under `/v2/` next to the old interface until it can replace it;
+it talks only to XG's `/api/v1` (see the main README, "Web API v1").
+
+```bash
+npm ci                     # exact versions from package-lock.json; install scripts are off (.npmrc)
+npm run typecheck && npm test
+npm run build              # dist/, which the Dockerfile copies to /app/ui in the image
+npm run dev                # Vite on :5557, /api and /signalr proxied to XG_URL (default http://localhost:5556)
+npm run mock               # after a build: dist/ against a fake XG on :5558/v2/ (password "test")
+```
+
+The `UI` workflow runs the same checks and keeps screenshots of every page
+(`mock/screenshots.mjs`) as an artifact of the run.
+
+## Code from Sonarr
+
+The components, styles and helpers under `src/Components`, `src/Helpers`,
+`src/Styles` and `src/Utilities` come from the frontend of
+[Sonarr](https://github.com/Sonarr/Sonarr) (`frontend/src`, branch `develop`,
+commit `5c6c271fdabaf3f6dda17511672f1f2ad7596ec5`), as does
+`postcss.config.cjs`.
+
+> Copyright (C) 2014-2017 Mark McDowall, Keivan Beigi, Taloth Saldono and
+> contributors; 2010-2014 Mark McDowall, Keivan Beigi and contributors.
+> Licensed under the GNU General Public License, version 3 or later.
+
+Files changed for XDCCGetarr say so in a comment at their top, with the date.
+The rest is XDCCGetarr's own code. All of it is distributed under the
+GNU General Public License, version 3 or later (`../LICENSE`). The Sonarr name
+and logo are not used.
