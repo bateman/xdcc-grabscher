@@ -99,7 +99,10 @@ namespace XG.Plugin.Irc
 
 		public event EventHandler<EventArgs<Server>> OnConnected = delegate {};
 		public event EventHandler<EventArgs<Server>> OnDisconnected = delegate {};
-		public event EventHandler<EventArgs<Model.Domain.Channel, string, string>> OnMessage = delegate {};
+		/// <summary>
+		/// A message for the parsers: its channel (for a private one, a channel XG shares with the sender), nick, text, and whether it was private.
+		/// </summary>
+		public event EventHandler<EventArgs<Model.Domain.Channel, string, string, bool>> OnMessage = delegate {};
 		public event EventHandler<EventArgs<string>> OnReadLine = delegate {};
 		public event EventHandler<EventArgs<Model.Domain.Channel>> OnChannelJoined = delegate {};
 		public event EventHandler<EventArgs<Bot>> OnBotJoined = delegate {};
@@ -411,7 +414,8 @@ namespace XG.Plugin.Irc
 			}
 			if (tChan != null)
 			{
-				OnMessage(this, new EventArgs<Model.Domain.Channel, string, string>(tChan, e.Data.Nick, e.Data.Message));
+				bool isPrivate = e.Data.Type == ReceiveType.QueryNotice;
+				OnMessage(this, new EventArgs<Model.Domain.Channel, string, string, bool>(tChan, e.Data.Nick, e.Data.Message, isPrivate));
 			}
 		}
 
@@ -693,7 +697,9 @@ namespace XG.Plugin.Irc
 
 			if (tChan != null)
 			{
-				OnMessage(this, new EventArgs<Model.Domain.Channel, string, string>(tChan, e.Data.Nick,  e.Data.Message));
+				// a notice or CTCP sent to XG, not to a channel
+				bool isPrivate = string.IsNullOrEmpty(e.Data.Channel);
+				OnMessage(this, new EventArgs<Model.Domain.Channel, string, string, bool>(tChan, e.Data.Nick,  e.Data.Message, isPrivate));
 			}
 		}
 
@@ -921,6 +927,27 @@ namespace XG.Plugin.Irc
 		public IrcUser GetIrcUser(string aUser)
 		{
 			return _client.GetIrcUser(aUser);
+		}
+
+		/// <summary>
+		/// The nicks in a channel XG joined, empty for any other channel.
+		/// </summary>
+		public IList<string> ChannelUsers(string aChannel)
+		{
+			var nicks = new List<string>();
+			var channel = _client.GetChannel(aChannel);
+			if (channel != null)
+			{
+				foreach (object user in ((System.Collections.IDictionary) channel.Users).Values)
+				{
+					var channelUser = user as ChannelUser;
+					if (channelUser != null)
+					{
+						nicks.Add(channelUser.Nick);
+					}
+				}
+			}
+			return nicks;
 		}
 
 		#endregion

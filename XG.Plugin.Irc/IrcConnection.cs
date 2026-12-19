@@ -53,6 +53,24 @@ namespace XG.Plugin.Irc
 		readonly TimedList<string> _latestXdccListRequests = new TimedList<string>();
 		readonly Queue<string> _userToAskForVersion = new Queue<string>();
 		DateTime _lastAskForVersionTime = DateTime.Now;
+		DateTime _searchFrom = DateTime.MaxValue;
+
+		/// <summary>
+		/// The live search of the server's network, null if it has none.
+		/// </summary>
+		public Networks.BotSearch BotSearch { get; set; }
+
+		/// <summary>
+		/// Connected, and the channels were joined long enough ago to start asking bots.
+		/// </summary>
+		public bool SearchReady
+		{
+			get
+			{
+				var client = _client;
+				return BotSearch != null && client != null && client.IsConnected && DateTime.Now >= _searchFrom;
+			}
+		}
 
 		Server _server;
 		public Server Server
@@ -177,13 +195,14 @@ namespace XG.Plugin.Irc
 			LastContact = DateTime.Now;
 		}
 
-		void ClientOnMessage(object sender, EventArgs<Model.Domain.Channel, string, string> e)
+		void ClientOnMessage(object sender, EventArgs<Model.Domain.Channel, string, string, bool> e)
 		{
 			var message = new Message
 			{
 				Channel = e.Value1,
 				Nick = e.Value2,
-				Text = e.Value3
+				Text = e.Value3,
+				Private = e.Value4
 			};
 			Parser.Parse(message);
 
@@ -200,6 +219,13 @@ namespace XG.Plugin.Irc
 
 		void ClientOnChannelJoined(object sender, EventArgs<Model.Domain.Channel> e)
 		{
+			if (BotSearch != null && _searchFrom == DateTime.MaxValue)
+			{
+				// somebody who searches the moment he joins looks like a bot
+				_searchFrom = DateTime.Now.AddSeconds(BotSearch.Network.Search.WarmupSeconds);
+				_log.Info("search " + BotSearch.Network.Id + " starts at " + _searchFrom.ToString("HH:mm:ss"));
+			}
+
 			if (!string.IsNullOrWhiteSpace(e.Value1.MessageAfterConnect) && !_channelToSendMessageQueue.Contains(e.Value1))
 			{
 				// wait some time and send the message
@@ -499,6 +525,20 @@ if (!String.IsNullOrEmpty(commandForLog) &&
 			TriggerBotRun();
 			TriggerXdccListRun();
 			TriggerVersionRun();
+			TriggerBotSearchRun();
+		}
+
+		void TriggerBotSearchRun()
+		{
+			var search = BotSearch;
+			var client = _client;
+			if (search == null || client == null || !SearchReady)
+			{
+				return;
+			}
+			search.Tick(
+				() => search.Network.Channels.SelectMany(c => client.ChannelUsers(c)).ToList(),
+				(bot, text) => client.SendMessage(bot, text));
 		}
 
 		void TriggerChannelMessageRun()

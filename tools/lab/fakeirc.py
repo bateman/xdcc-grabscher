@@ -29,6 +29,11 @@ that many bytes, like a bot that drops connections ("cut_after" can also be a
 list with the length of each transfer, where 0 sends nothing at all). Bots answer DCC RESUME with
 DCC ACCEPT and then send from the requested position.
 
+Bots of networks that keep their lists to themselves can be replayed too:
+"announce": false keeps a bot from announcing its packs, "search": true makes it
+answer "XDCC SEARCH <words>" like iroffer-dinoex in Italian, with every pack whose
+name contains the words as typed, or "non ho trovato nulla".
+
 Usage: fakeirc.py lab.json
 All events are written as JSON lines to stdout so tests can assert on them.
 """
@@ -94,8 +99,12 @@ class Bot:
         self.evil_count = 0
         self.cut_after = config.get("cut_after", 0)
         self.cut_times = config.get("cut_times", 1 << 30)
+        self.announce = config.get("announce", True)
+        self.search = config.get("search", False)
 
     def announce_lines(self):
+        if not self.announce:
+            return []
         lines = ["** %d packs **  1 of 1 slot open" % len(self.packs)]
         for pack in self.packs.values():
             lines.append("#%d   0x [%s] %s" % (pack["id"], format_size(pack["size"]), pack["name"]))
@@ -106,6 +115,8 @@ class Bot:
         command = " ".join(words[:2]).upper()
         if self.mode == "silent":
             log("bot_silent", bot=self.nick, user=user.nick, text=text)
+        elif command == "XDCC SEARCH" and self.search:
+            await self.on_search(user, " ".join(words[2:]))
         elif command == "XDCC SEND" and len(words) > 2:
             await self.on_send(user, words[2].lstrip("#"))
         elif command in ("XDCC REMOVE", "XDCC CANCEL") and self.ignore_cancel:
@@ -116,6 +127,16 @@ class Bot:
             if offer:
                 self.close_offer(offer)
             await user.notice(self.nick, "** Cancelled pending DCC offer" if offer else "** You don't appear to be in a queue")
+
+    async def on_search(self, user, query):
+        matches = [p for p in self.packs.values() if query and query.lower() in p["name"].lower()]
+        log("bot_search", bot=self.nick, user=user.nick, query=query, found=len(matches))
+        await user.notice(self.nick, "Sto cercando per \"%s\"..." % query)
+        for pack in sorted(matches, key=lambda p: p["id"]):
+            await asyncio.sleep(0.2)
+            await user.notice(self.nick, " - Pack #%d matches, \"%s\"" % (pack["id"], pack["name"]))
+        if not matches:
+            await user.notice(self.nick, "Mi spiace, non ho trovato nulla. Prova con XDCC LIST")
 
     async def on_resume(self, user, words):
         # DCC RESUME <file> <port> <position> [<token> for passive offers]

@@ -39,6 +39,17 @@ namespace XG.Plugin.Irc.Parser
 
 		readonly List<AParser> _ircParsers = new List<AParser>();
 
+		readonly Types.Info.SearchAnswer _searchAnswer = new Types.Info.SearchAnswer();
+
+		/// <summary>
+		/// The live search of a server, null if its network has none.
+		/// </summary>
+		public Func<XG.Model.Domain.Server, Networks.BotSearch> FindSearch
+		{
+			get { return _searchAnswer.FindSearch; }
+			set { _searchAnswer.FindSearch = value; }
+		}
+
 		public void Initialize()
 		{
 			AddParser(new Types.Nickserv());
@@ -137,6 +148,12 @@ namespace XG.Plugin.Irc.Parser
 				tMessage.Text = Helper.RemoveSpecialIrcChars(tMessage.Text);
 				Log.Debug("Parse() " + _messages.Count + " " + tMessage.Nick + " " + tMessage);
 
+				// a line of a live search answer means nothing else: "nothing found, try XDCC LIST" would make XG ask for the list
+				if (ParseSearchAnswer(tMessage))
+				{
+					continue;
+				}
+
 				foreach (var parser in _ircParsers)
 				{
 					// one bad message must not stop the thread, XG would not parse anything anymore
@@ -149,6 +166,19 @@ namespace XG.Plugin.Irc.Parser
 						Log.Fatal("ParseThread() " + parser.GetType().Name + " failed on " + tMessage.Nick + ": " + tMessage.Text, ex);
 					}
 				}
+			}
+		}
+
+		bool ParseSearchAnswer(Message aMessage)
+		{
+			try
+			{
+				return _searchAnswer.Parse(aMessage);
+			}
+			catch (Exception ex)
+			{
+				Log.Fatal("ParseThread() SearchAnswer failed on " + aMessage.Nick + ": " + aMessage.Text, ex);
+				return false;
 			}
 		}
 

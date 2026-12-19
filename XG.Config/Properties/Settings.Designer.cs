@@ -124,7 +124,7 @@ namespace XG.Config.Properties {
         
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("mIRC v6.35 Khaled Mardam-Bey")]
+        [global::System.Configuration.DefaultSettingValueAttribute("irssi v1.4.5 - running on Linux x86_64")]
         public string IrcVersion {
             get {
                 return ((string)(this["IrcVersion"]));

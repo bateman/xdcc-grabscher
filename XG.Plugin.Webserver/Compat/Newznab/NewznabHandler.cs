@@ -49,6 +49,12 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 	{
 		static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+		/// <summary>
+		/// How long a search waits for the bots of the networks with a live search; whatever
+		/// a bot sends later is in the model for the next search.
+		/// </summary>
+		public static readonly TimeSpan LiveSearchWait = TimeSpan.FromSeconds(60);
+
 		readonly Func<string, bool> _isValidApiKey;
 
 		public NewznabHandler(Func<string, bool> aIsValidApiKey)
@@ -111,6 +117,11 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		{
 			// bots announce their packets over and over, so the recent feed goes by when a packet started to offer its file
 			string sort = aRequest.IsRecent ? "LastUpdated" : "LastMentioned";
+			// the RSS feed never asks a bot, every *Arr polls it every few minutes; nor does a further page
+			if (!aRequest.IsRecent && aRequest.Title.Count > 0 && aRequest.Offset == 0)
+			{
+				LiveSearch.Search(string.Join(" ", aRequest.Title), LiveSearchCategories(aRequest.Categories), LiveSearchWait);
+			}
 			var result = Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.AnyOf, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
 
 			var items = new List<NewznabItem>();
@@ -131,6 +142,23 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 
 			Log.Info("Newznab " + aRequest.Function + (aRequest.IsRecent ? " (recent)" : " '" + string.Join(" ", aRequest.Required.Concat(aRequest.AnyOf.Select(g => "(" + string.Join("|", g) + ")"))) + "'") + " returned " + items.Count + " of " + result.Total);
 			return NewznabResponse.Xml(NewznabXml.Results(items, aRequest.Offset, result.Total, aApiUrl));
+		}
+
+		/// <summary>
+		/// The bot groups to ask: those of the category, or all of them for a search without one.
+		/// </summary>
+		public static List<string> LiveSearchCategories(int[] aCategories)
+		{
+			var categories = new List<string>();
+			if (aCategories.Contains(NewznabRequest.CategoryTv))
+			{
+				categories.Add("tv");
+			}
+			if (aCategories.Contains(NewznabRequest.CategoryMovies))
+			{
+				categories.Add("movies");
+			}
+			return categories;
 		}
 
 		NewznabResponse Get(string aId, string aFingerprint)

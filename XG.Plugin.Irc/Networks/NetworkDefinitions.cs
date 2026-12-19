@@ -1,0 +1,127 @@
+//
+//  NetworkDefinitions.cs
+//  This file is part of XG - XDCC Grabscher
+//  http://www.larsformella.de/lang/en/portfolio/programme-software/xg
+//
+//  This program is free software; you can redistribute it and/or modify
+//  it under the terms of the GNU General Public License as published by
+//  the Free Software Foundation; either version 2 of the License, or
+//  (at your option) any later version.
+//
+//  This program is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//  GNU General Public License for more details.
+//
+//  You should have received a copy of the GNU General Public License
+//  along with this program; if not, write to the Free Software
+//  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
+//
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using log4net;
+using XG.Model.Domain;
+
+namespace XG.Plugin.Irc.Networks
+{
+	/// <summary>
+	/// Reads the network definitions (*.json in the networks folder) and makes sure XG has
+	/// their servers and channels.
+	/// </summary>
+	public static class NetworkDefinitions
+	{
+		static readonly ILog Log = LogManager.GetLogger(typeof(NetworkDefinitions));
+
+		/// <summary>
+		/// The usable definitions of the folder; broken, duplicate and disabled ones are logged and left out.
+		/// </summary>
+		public static List<NetworkDefinition> Load(string aFolder)
+		{
+			var definitions = new List<NetworkDefinition>();
+			if (!Directory.Exists(aFolder))
+			{
+				return definitions;
+			}
+			foreach (string file in Directory.GetFiles(aFolder, "*.json").OrderBy(f => f, StringComparer.Ordinal))
+			{
+				string name = Path.GetFileName(file);
+				NetworkDefinition definition;
+				try
+				{
+					definition = NetworkDefinition.FromJson(System.IO.File.ReadAllText(file));
+				}
+				catch (Exception ex)
+				{
+					Log.Error("network definition " + name + " can not be read: " + ex.Message);
+					continue;
+				}
+				var errors = definition.Validate();
+				if (errors.Count > 0)
+				{
+					Log.Error("network definition " + name + " is not used: " + string.Join("; ", errors));
+					continue;
+				}
+				if (!definition.Enabled)
+				{
+					Log.Info("network definition " + name + " is disabled");
+					continue;
+				}
+				if (definitions.Any(d => d.Id == definition.Id || HostName(d) == HostName(definition)))
+				{
+					Log.Error("network definition " + name + " is not used: another file already defines " + definition.Id + " or " + HostName(definition));
+					continue;
+				}
+				Log.Info("network definition " + name + " loaded: " + definition.Id + " on " + HostName(definition) + ":" + definition.Server.Port);
+				definitions.Add(definition);
+			}
+			return definitions;
+		}
+
+		/// <summary>
+		/// Adds the servers and channels XG does not have yet. Servers and channels the user
+		/// disabled stay disabled; asking every bot for its version is turned off in the
+		/// channels of a definition, it looks like a flood.
+		/// </summary>
+		public static void Apply(Servers aServers, IEnumerable<NetworkDefinition> aDefinitions)
+		{
+			foreach (var definition in aDefinitions)
+			{
+				string host = HostName(definition);
+				var server = aServers.Server(host);
+				if (server == null)
+				{
+					aServers.Add(host, definition.Server.Port);
+					server = aServers.Server(host);
+					Log.Info("network definition " + definition.Id + " added server " + host + ":" + definition.Server.Port);
+				}
+				else if (server.Port != definition.Server.Port)
+				{
+					Log.Info("network definition " + definition.Id + " changed the port of " + host + " from " + server.Port + " to " + definition.Server.Port);
+					server.Port = definition.Server.Port;
+				}
+				foreach (string name in definition.Channels)
+				{
+					var channel = server.Channel(name);
+					if (channel == null)
+					{
+						server.AddChannel(name);
+						channel = server.Channel(name);
+						channel.Enabled = true;
+						Log.Info("network definition " + definition.Id + " added channel " + name);
+					}
+					channel.AskForVersion = false;
+					channel.Commit();
+				}
+				server.Commit();
+			}
+		}
+
+		public static string HostName(NetworkDefinition aDefinition)
+		{
+			return aDefinition.Server.Host.Trim().ToLower();
+		}
+	}
+}
