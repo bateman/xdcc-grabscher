@@ -116,7 +116,7 @@ namespace XG.Test.Plugin.Webserver.Search
 		[Test]
 		public void SortByNameTest()
 		{
-			// the packet names have more words than there are packets: Lucene can not sort by the tokenized Name
+			// sorted by the whole name, not by one of the words the Name field is tokenized into
 			var result = XG.Plugin.Webserver.Search.Packets.GetResults(new XG.Model.Domain.Search { Name = "dome", Size = 0 }, true, 0, 3, "Name", false);
 			Assert.AreEqual(9, result.Total);
 			CollectionAssert.AreEqual(new[] { "Ander.the.Dome.s01e05.mkv", "Under.the.Dome.s01e01.mkv", "Under.the.Dome.s01e01.mkv" }, result.Packets.First().Value.Select(p => p.Name));

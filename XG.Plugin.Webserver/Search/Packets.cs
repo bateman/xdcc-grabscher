@@ -522,7 +522,7 @@ namespace XG.Plugin.Webserver.Search
 					return new Sort(new SortField(aSort, SortField.LONG, aReverse));
 
 				default:
-					// Name is tokenized, Lucene can not sort by it: its field cache fails once there are more words than packets
+					// Name is tokenized: Lucene would sort by one of its words, not by the name
 					return new Sort(new SortField("SortName", SortField.STRING, aReverse));
 			}
 		}
