@@ -125,6 +125,23 @@ namespace XG.Test.Plugin.Webserver.Compat
 		}
 
 		[Test]
+		public void ElidedArticleSearchTest()
+		{
+			// Radarr writes L'esorcista II - L'eretico as "lesorcista ii leretico", the bots keep the words apart
+			var split = new XG.Model.Domain.Packet { Id = 22, Name = "L.Esorcista.II.L.Eretico.1977.iTALiAN.BDRip.x264-LAB.mkv", Size = 100 };
+			var lake = new XG.Model.Domain.Packet { Id = 23, Name = "Il.Lago.Nero.2010.iTALiAN.mkv", Size = 100 };
+			_data.OnlineBot.AddPacket(split);
+			_data.OnlineBot.AddPacket(lake);
+
+			foreach (string query in new[] { "lesorcista ii leretico 1977", "L'esorcista II L'eretico", "esorcista eretico" })
+			{
+				Assert.AreEqual(new[] { split.Name }, Titles(Search("t", "movie", "q", query)).ToArray(), query);
+			}
+			// a word that only looks like a joint still matches itself
+			Assert.AreEqual(new[] { lake.Name }, Titles(Search("t", "movie", "q", "il lago nero")).ToArray());
+		}
+
+		[Test]
 		public void PassiveBotsHiddenUnlessSupportedTest()
 		{
 			try

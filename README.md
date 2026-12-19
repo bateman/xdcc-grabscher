@@ -33,7 +33,7 @@ This compatibility release is based on XG 3.3.0.0 and reports itself as **XG 3.3
   - a malformed DCC line from anyone in a channel no longer crashes XG
   - IRC messages are never handled twice, and queues shared between threads are locked
   - pack lists are only downloaded when XG asked for them
-- Packet names keep non-ASCII letters (umlauts, accents), and search ignores accents and apostrophes
+- Packet names keep non-ASCII letters (umlauts, accents), and search ignores accents and apostrophes; an Italian title the *Arr apps write without the apostrophe of an elided article ("lesorcista" for L'esorcista) also finds the release names that keep the words apart (L.Esorcista)
 - Fixed the crash on the very first start while creating `xgsnapshots.db`
 - Fixed `/api/1.0` requests hanging and wrong responses
 - Download folders changed in the web interface work without a restart
@@ -176,7 +176,7 @@ The bots of many networks never announce their packs and keep their lists to the
 - adds the server and the channels it does not have yet (a server or channel you disabled stays disabled), and turns off asking every bot in those channels for its version;
 - answers a Prowlarr/Sonarr/Radarr search with a title by looking the title up, in one of two ways, and waits up to a minute for the answer. The packets found are then returned like announced ones. The RSS feed never searches, and neither does a further page of results.
 
-**On xdcc.eu** (`"xdccEu": {}`), for the networks [xdcc.eu](https://www.xdcc.eu/networks.php) indexes. One web request finds the packs of every such network, with their sizes, and no bot gets a message. XG keeps the rows of the definition's server (`server.host` as xdcc.eu writes it, e.g. `irc.arabaphenix.it`) and channels whose bot is in the channel right now; xdcc.eu keeps bots that left for days. Each query is sent once in 6 hours, at least 5 seconds apart, at most 300 in 24 hours. xdcc.eu shows at most 1000 rows: for a long series set `season`, so a season or episode search asks for that season only.
+**On xdcc.eu** (`"xdccEu": {}`), for the networks [xdcc.eu](https://www.xdcc.eu/networks.php) indexes. One web request finds the packs of every such network, with their sizes, and no bot gets a message. XG keeps the rows of the definition's server (`server.host` as xdcc.eu writes it, e.g. `irc.arabaphenix.it`) and channels whose bot is in the channel right now; xdcc.eu keeps bots that left for days. Each query is sent once in 6 hours, at least 5 seconds apart, at most 300 in 24 hours. When the words as written add no pack and one of them may join an elided article (`lesorcista`), XG asks once more with the words apart (`esorcista`). xdcc.eu shows at most 1000 rows: for a long series set `season`, so a season or episode search asks for that season only.
 
 ```json
 {

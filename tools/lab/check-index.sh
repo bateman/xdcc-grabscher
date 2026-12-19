@@ -21,9 +21,10 @@ trap '[[ -f "$STATE/page.pid" ]] && kill "$(cat "$STATE/page.pid")" 2>/dev/null;
 mkdir -p "$STATE/home/.config/XG/networks"
 cp "$LAB/scenarios/index-network.json" "$STATE/home/.config/XG/networks/lab.json"
 
-# the fake xdcc.eu: rows as the real page writes them, for "lab show" only; every request in page.log
+# the fake xdcc.eu: rows as the real page writes them, those whose words start with every word
+# searched (as 3x finds 3x01 there); every request in page.log
 python3 -u - "$STATE/page.log" <<'PY' >"$STATE/page.out" 2>&1 &
-import sys, urllib.parse
+import re, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 LOG = sys.argv[1]
@@ -34,7 +35,12 @@ ROWS = [
     ("127.0.0.1", "#lab", "LAB|Gone|01", 5, "2.0M", "Lab.Show.1x02.GONE.mkv"),
     ("127.0.0.1", "#other", "LAB|Serie|02", 12, "2.0M", "Lab.Show.1x02.OTHER.CHANNEL.mkv"),
     ("irc.elsewhere.example", "#lab", "OTHER|Bot|01", 3, "2.0M", "Lab.Show.1x02.OTHER.SERVER.mkv"),
+    ("127.0.0.1", "#lab", "LAB|Film|01", 21, "3.0M", "L.Esorcista.II.L.Eretico.1977.iTALiAN.BDRip.x264-LAB.mkv"),
 ]
+
+def matches(query, name):
+    words = [w for w in re.split(r"[^0-9a-z]+", name.lower()) if w]
+    return bool(query) and all(any(w.startswith(q) for w in words) for q in query.split())
 
 def row(host, channel, bot, pack, size, name):
     return ('<tr><td>Lab</td><td>%s<br/><a href="irc://%s/%s" rel="nofollow"><img src="connect.png"></a> '
@@ -48,7 +54,7 @@ class Page(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(url.query).get("searchkey", [""])[0]
         with open(LOG, "a") as log:
             log.write(url.path + " " + query + "\n")
-        rows = [row(*r) for r in ROWS] if query.startswith("lab show") else []
+        rows = [row(*r) for r in ROWS if matches(query, r[5])]
         body = ('<html><body><p>I found %d results for your search term.</p><table id="table"><thead><tr><th>Network</th>'
                 '<th>Channel</th><th>Bot</th><th>Slot #</th><th>Gets</th><th>Size</th><th>Name</th></tr></thead><tbody>%s'
                 '</tbody></table></body></html>' % (len(rows), "".join(rows))).encode()
@@ -143,6 +149,12 @@ got="$(items 't=tvsearch&q=Missing%20Show&season=1&ep=1')"
 [[ -z "$got" ]] || fail "tvsearch Missing Show returned: '$got'"
 [[ "$(tail -1 "$STATE/page.log")" == "/search.php missing show 1x" ]] || fail "expected a request for 'missing show 1x', got: $(tr '\n' ',' <"$STATE/page.log")"
 ok "a title xdcc.eu does not have"
+
+# Radarr's words for L'esorcista II - L'eretico: the apostrophes dropped, each L joined to its word
+got="$(items 't=movie&q=lesorcista%20ii%20leretico%201977')"
+[[ "$got" == "L.Esorcista.II.L.Eretico.1977.iTALiAN.BDRip.x264-LAB.mkv 3145728" ]] || fail "movie lesorcista ii leretico 1977 returned: '$got'"
+[[ "$(tail -2 "$STATE/page.log" | tr '\n' ',')" == "/search.php lesorcista ii leretico 1977,/search.php esorcista ii eretico 1977," ]] || fail "expected 'lesorcista ii leretico 1977', then the words apart, got: $(tr '\n' ',' <"$STATE/page.log")"
+ok "an Italian title without its apostrophes: nothing found, xdcc.eu asked again with the words apart"
 
 link=$(curl -sS -m 90 "$U/newznab/api?t=tvsearch&q=Lab%20Show&season=1&ep=2&apikey=$K" | grep -o '<link>[^<]*t=get[^<]*' | head -1 | sed 's/<link>//; s/&amp;/\&/g' || true)
 [[ -n "$link" ]] || fail "no download link for Lab Show S01E02"

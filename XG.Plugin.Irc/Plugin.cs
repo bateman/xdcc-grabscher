@@ -209,23 +209,40 @@ namespace XG.Plugin.Irc
 				.GroupBy(s => new { s.Url, s.Query });
 			foreach (var search in searches)
 			{
-				var rows = _xdccEu.Search(search.Key.Url, search.Key.Query, aDeadline - DateTime.Now);
-				if (rows == null)
+				var connections = search.Select(s => s.Connection).ToList();
+				// Radarr writes L'esorcista as "lesorcista", the bots L.Esorcista: nothing found, the words apart
+				string apart = AskXdccEu(search.Key.Url, search.Key.Query, connections, aDeadline) == 0 ? Elision.StripAll(search.Key.Query) : null;
+				if (apart != null)
 				{
-					continue;
+					AskXdccEu(search.Key.Url, apart, connections, aDeadline);
 				}
-				var added = new List<string>();
-				foreach (var entry in search)
-				{
-					var connection = entry.Connection;
-					int count = Networks.XdccEuSearch.AddPacks(rows, connection.Network, connection.Server, connection.ChannelUsers, _xdccEuPackets);
-					// a server.host xdcc.eu writes differently keeps every row out
-					var other = count == 0 ? Networks.XdccEuSearch.OtherHosts(rows, connection.Network) : new List<string>();
-					string hosts = other.Count > 0 ? " (xdcc.eu names " + string.Join(", ", other) + " in its channels)" : "";
-					added.Add(count + " for " + connection.Network.Id + hosts);
-				}
-				_log.Info("xdcc.eu '" + search.Key.Query + "': " + rows.Count + " packs, " + string.Join(", ", added) + "; the others are on other networks or channels, or their bot is not there");
 			}
+		}
+
+		/// <summary>
+		/// Asks xdcc.eu once, the packs it names for these networks go into the model.
+		/// </summary>
+		/// <returns>how many, -1 when xdcc.eu was not asked (see XdccEu.Search)</returns>
+		int AskXdccEu(string aUrl, string aQuery, List<IrcConnection> aConnections, DateTime aDeadline)
+		{
+			var rows = _xdccEu.Search(aUrl, aQuery, aDeadline - DateTime.Now);
+			if (rows == null)
+			{
+				return -1;
+			}
+			int total = 0;
+			var added = new List<string>();
+			foreach (var connection in aConnections)
+			{
+				int count = Networks.XdccEuSearch.AddPacks(rows, connection.Network, connection.Server, connection.ChannelUsers, _xdccEuPackets);
+				total += count;
+				// a server.host xdcc.eu writes differently keeps every row out
+				var other = count == 0 ? Networks.XdccEuSearch.OtherHosts(rows, connection.Network) : new List<string>();
+				string hosts = other.Count > 0 ? " (xdcc.eu names " + string.Join(", ", other) + " in its channels)" : "";
+				added.Add(count + " for " + connection.Network.Id + hosts);
+			}
+			_log.Info("xdcc.eu '" + aQuery + "': " + rows.Count + " packs, " + string.Join(", ", added) + "; the others are on other networks or channels, or their bot is not there");
+			return total;
 		}
 
 		#endregion
