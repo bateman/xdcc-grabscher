@@ -1,8 +1,9 @@
 name: Tests
 
-# Builds XG with Mono 6.12, as the Dockerfile does, and runs the web server
-# tests: packet search, the Newznab indexer and the SABnzbd client, the parts
-# a change to the *Arr integration touches.
+# Builds XG with Mono 6.12, as the Dockerfile does, and runs the tests of the
+# parts a change to the *Arr integration touches: packet search, the Newznab
+# indexer and the SABnzbd client, the network definitions and live bot search,
+# and the announcement parsers that turn bot lines into packets.
 
 on:
   pull_request:
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   test:
-    name: Web server tests
+    name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -29,5 +30,5 @@ jobs:
             mono /ci/nuget.exe restore XG.sln -PackagesDirectory packages -NonInteractive
             mono /ci/nuget.exe install NUnit.Runners -Version 2.6.4 -OutputDirectory /ci -NonInteractive
             xbuild XG.Test/XG.Test.csproj /p:Configuration=Build.Mono /v:minimal
-            mono /ci/NUnit.Runners.2.6.4/tools/nunit-console.exe XG.Test/bin/Build.Mono/XG.Test.dll -nologo -run=XG.Test.Plugin.Webserver
+            mono /ci/NUnit.Runners.2.6.4/tools/nunit-console.exe XG.Test/bin/Build.Mono/XG.Test.dll -nologo -run=XG.Test.Plugin.Webserver,XG.Test.Plugin.Irc.Networks,XG.Test.Plugin.Irc.Parser.Types.Info
           '

@@ -41,111 +41,121 @@ namespace XG.Plugin.Irc.Parser.Types.Info
 			var match = Helper.Match(aMessage.Text, regexes);
 			if (match.Success)
 			{
-				string tUserName = aMessage.Nick;
-				Bot tBot = aMessage.Channel.Bot(tUserName);
-				Model.Domain.Packet newPacket = null;
-
-				bool insertBot = false;
-				if (tBot == null)
-				{
-					insertBot = true;
-					tBot = new Bot {Name = tUserName, Connected = true, LastMessage = "initial creation", LastContact = DateTime.Now};
-				}
-
+				int tPacketId;
 				try
 				{
-					int tPacketId;
-					try
-					{
-						tPacketId = int.Parse(match.Groups["pack_id"].ToString());
-					}
-					catch (Exception ex)
-					{
-						Log.Fatal("Parse() " + tBot + " - can not parse packet id from string: " + aMessage, ex);
-						return false;
-					}
+					tPacketId = int.Parse(match.Groups["pack_id"].ToString());
+				}
+				catch (Exception ex)
+				{
+					Log.Fatal("Parse() " + aMessage.Nick + " - can not parse packet id from string: " + aMessage, ex);
+					return false;
+				}
 
-					string name = RemoveSpecialIrcCharsFromPacketName(match.Groups["pack_name"].ToString());
-					Int64? size = ParseSize(match);
+				AddPacket(aMessage.Channel, aMessage.Nick, tPacketId, match.Groups["pack_name"].ToString(), ParseSize(match));
+			}
+			return match.Success;
+		}
 
-					Model.Domain.Packet tPack = tBot.Packet(tPacketId);
-					if (tPack == null)
-					{
-						// a bot in several of our channels announces each packet in all of them, one copy is enough
-						if (XG.Business.Helper.Objects.PacketOfSameBotElsewhere(aMessage.Channel, tUserName, tPacketId, name, size ?? 0) != null)
-						{
-							return true;
-						}
+		/// <summary>
+		/// Adds or updates a packet a bot announced, or named in the answer to a search.
+		/// A size of null keeps the size XG already knows.
+		/// </summary>
+		public void AddPacket(Model.Domain.Channel aChannel, string aNick, int aPacketId, string aName, Int64? aSize)
+		{
+			string tUserName = aNick;
+			Bot tBot = aChannel.Bot(tUserName);
+			Model.Domain.Packet newPacket = null;
 
-						tPack = new Model.Domain.Packet();
-						newPacket = tPack;
-						tPack.Id = tPacketId;
-						tBot.AddPacket(tPack);
-					}
-					tPack.LastMentioned = DateTime.Now;
+			bool insertBot = false;
+			if (tBot == null)
+			{
+				insertBot = true;
+				tBot = new Bot {Name = tUserName, Connected = true, LastMessage = "initial creation", LastContact = DateTime.Now};
+			}
 
-					// older versions dropped every non-ASCII letter and apostrophe; such a name is still the same file
-					bool sameFile = tPack.Name == LegacyName(name);
-					if (tPack.Name != name && tPack.Name != "" && !sameFile)
-					{
-						tPack.Enabled = false;
-						if (!tPack.Connected)
-						{
-							tPack.RealName = "";
-							tPack.RealSize = 0;
-						}
-					}
-					if (sameFile && tPack.Name != name)
-					{
-						var lastUpdated = tPack.LastUpdated;
-						tPack.Name = name;
-						tPack.LastUpdated = lastUpdated;
-					}
-					tPack.Name = name;
+			try
+			{
+				int tPacketId = aPacketId;
+				string name = RemoveSpecialIrcCharsFromPacketName(aName);
+				Int64? size = aSize;
 
-					if (size.HasValue)
+				Model.Domain.Packet tPack = tBot.Packet(tPacketId);
+				if (tPack == null)
+				{
+					// a bot in several of our channels announces each packet in all of them, one copy is enough
+					if (XG.Business.Helper.Objects.PacketOfSameBotElsewhere(aChannel, tUserName, tPacketId, name, size ?? 0) != null)
 					{
-						tPack.Size = size.Value;
+						return;
 					}
 
-					if (tPack.Commit() && newPacket == null)
+					tPack = new Model.Domain.Packet();
+					newPacket = tPack;
+					tPack.Id = tPacketId;
+					tBot.AddPacket(tPack);
+				}
+				tPack.LastMentioned = DateTime.Now;
+
+				// older versions dropped every non-ASCII letter and apostrophe; such a name is still the same file
+				bool sameFile = tPack.Name == LegacyName(name);
+				if (tPack.Name != name && tPack.Name != "" && !sameFile)
+				{
+					tPack.Enabled = false;
+					if (!tPack.Connected)
 					{
-						Log.Info("Parse() updated " + tPack + " from " + tBot);
+						tPack.RealName = "";
+						tPack.RealSize = 0;
 					}
 				}
-				catch (FormatException) {}
-
-				// insert bot if ok
-				if (insertBot)
+				if (sameFile && tPack.Name != name)
 				{
-					if (aMessage.Channel.AddBot(tBot))
+					var lastUpdated = tPack.LastUpdated;
+					tPack.Name = name;
+					tPack.LastUpdated = lastUpdated;
+				}
+				tPack.Name = name;
+
+				if (size.HasValue)
+				{
+					tPack.Size = size.Value;
+				}
+
+				if (tPack.Commit() && newPacket == null)
+				{
+					Log.Info("Parse() updated " + tPack + " from " + tBot);
+				}
+			}
+			catch (FormatException) {}
+
+			// insert bot if ok
+			if (insertBot)
+			{
+				if (aChannel.AddBot(tBot))
+				{
+					Log.Info("Parse() inserted " + tBot);
+				}
+				else
+				{
+					var duplicateBot = aChannel.Bot(tBot.Name);
+					if (duplicateBot != null)
 					{
-						Log.Info("Parse() inserted " + tBot);
+						tBot = duplicateBot;
 					}
 					else
 					{
-						var duplicateBot = aMessage.Channel.Bot(tBot.Name);
-						if (duplicateBot != null)
-						{
-							tBot = duplicateBot;
-						}
-						else
-						{
-							Log.Error("Parse() cant insert " + tBot + " into " + aMessage.Channel);
-						}
+						Log.Error("Parse() cant insert " + tBot + " into " + aChannel);
 					}
 				}
-				// and insert packet _AFTER_ this
-				if (newPacket != null)
-				{
-					tBot.AddPacket(newPacket);
-					Log.Info("Parse() inserted " + newPacket + " into " + tBot);
-				}
-
-				tBot.Commit();
-				aMessage.Channel.Commit();
 			}
-			return match.Success;
+			// and insert packet _AFTER_ this
+			if (newPacket != null)
+			{
+				tBot.AddPacket(newPacket);
+				Log.Info("Parse() inserted " + newPacket + " into " + tBot);
+			}
+
+			tBot.Commit();
+			aChannel.Commit();
 		}
 
 		#region HELPER

@@ -36,7 +36,7 @@
       <Value Profile="(Default)">10</Value>
     </Setting>
     <Setting Name="IrcVersion" Type="System.String" Scope="Application">
-      <Value Profile="(Default)">mIRC v6.35 Khaled Mardam-Bey</Value>
+      <Value Profile="(Default)">irssi v1.4.5 - running on Linux x86_64</Value>
     </Setting>
     <Setting Name="BotOfflineCheckTime" Type="System.Int32" Scope="Application">
       <Value Profile="(Default)">1200</Value>

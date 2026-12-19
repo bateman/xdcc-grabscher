@@ -36,11 +36,14 @@ using log4net;
 
 namespace XG.Plugin.Irc
 {
-	public class Plugin : APlugin
+	public class Plugin : APlugin, ILiveSearchProvider
 	{
 		#region VARIABLES
 
 		static readonly ILog _log = LogManager.GetLogger(typeof(Plugin));
+
+		// the live search of each network definition, by server name; filled before the first connection
+		readonly Dictionary<string, Networks.BotSearch> _botSearches = new Dictionary<string, Networks.BotSearch>(StringComparer.OrdinalIgnoreCase);
 
 		readonly HashSet<IrcConnection> _connections = new HashSet<IrcConnection>();
 		readonly HashSet<BotDownload> _botDownloads = new HashSet<BotDownload>();
@@ -66,9 +69,18 @@ namespace XG.Plugin.Irc
 			_parser.OnDownloadXdccList += DownloadXdccList;
 			_parser.OnNotificationAdded += AddNotification;
 			_parser.OnRemoveDownload += (aSender, aEventArgs) => BotDisconnect(aEventArgs.Value1);
+			_parser.FindSearch = FindSearch;
 			_parser.Initialize();
 			// know the public address before the first passive offer arrives
 			PassiveDcc.Prepare();
+
+			var definitions = Networks.NetworkDefinitions.Load(Settings.Default.GetAppDataPath() + "networks");
+			foreach (var definition in definitions.Where(d => d.Search != null))
+			{
+				_botSearches[Networks.NetworkDefinitions.HostName(definition)] = new Networks.BotSearch(definition);
+			}
+			Networks.NetworkDefinitions.Apply(Servers, definitions);
+			LiveSearch.Provider = this;
 
 			foreach (Server server in Servers.All)
 			{
@@ -84,6 +96,15 @@ namespace XG.Plugin.Irc
 
 		protected override void StopRun()
 		{
+			if (LiveSearch.Provider == this)
+			{
+				LiveSearch.Provider = null;
+			}
+			foreach (var search in _botSearches.Values)
+			{
+				search.Stop();
+			}
+
 			_parser.DeInitialize();
 
 			foreach (var connection in _connections.ToArray())
@@ -94,6 +115,59 @@ namespace XG.Plugin.Irc
 			foreach (var download in _botDownloads.ToArray())
 			{
 				download.Stop();
+			}
+		}
+
+		#endregion
+
+		#region LIVE SEARCH
+
+		Networks.BotSearch FindSearch(Server aServer)
+		{
+			Networks.BotSearch search;
+			return aServer != null && _botSearches.TryGetValue(aServer.Name, out search) ? search : null;
+		}
+
+		/// <summary>
+		/// Asks the networks which are ready, and waits for their answers at most aMaxWait.
+		/// </summary>
+		public void Search(string aTitle, ICollection<string> aCategories, TimeSpan aMaxWait)
+		{
+			IrcConnection[] connections;
+			try
+			{
+				connections = _connections.ToArray();
+			}
+			catch (InvalidOperationException)
+			{
+				// a connection came or went meanwhile; the next search will ask
+				return;
+			}
+
+			var requests = new List<Networks.SearchRequest>();
+			foreach (var connection in connections)
+			{
+				var search = connection.BotSearch;
+				if (search != null && connection.SearchReady)
+				{
+					requests.AddRange(search.Request(aTitle, aCategories));
+				}
+			}
+			if (requests.Count == 0)
+			{
+				return;
+			}
+
+			_log.Info("Search('" + aTitle + "') waits for " + string.Join(", ", requests.Select(r => r.ToString())));
+			DateTime deadline = DateTime.Now + aMaxWait;
+			foreach (var request in requests)
+			{
+				TimeSpan left = deadline - DateTime.Now;
+				if (left <= TimeSpan.Zero || !request.Done.WaitOne(left))
+				{
+					_log.Info("Search('" + aTitle + "') answers with what is known, " + request + " is not complete yet");
+					break;
+				}
 			}
 		}
 
@@ -168,7 +242,8 @@ namespace XG.Plugin.Irc
 				{
 					Server = aServer,
 					Parser = _parser,
-					Scheduler = Scheduler
+					Scheduler = Scheduler,
+					BotSearch = FindSearch(aServer)
 				};
 				_connections.Add(connection);
 

@@ -39,8 +39,20 @@ namespace XG.Plugin.Irc.Parser
 
 		readonly List<AParser> _ircParsers = new List<AParser>();
 
+		readonly Types.Info.SearchAnswer _searchAnswer = new Types.Info.SearchAnswer();
+
+		/// <summary>
+		/// The live search of a server, null if its network has none.
+		/// </summary>
+		public Func<XG.Model.Domain.Server, Networks.BotSearch> FindSearch
+		{
+			get { return _searchAnswer.FindSearch; }
+			set { _searchAnswer.FindSearch = value; }
+		}
+
 		public void Initialize()
 		{
+			AddParser(_searchAnswer);
 			AddParser(new Types.Nickserv());
 			AddParser(new Types.XdccList());
 			AddParser(new Types.Dcc.DownloadFromBot());

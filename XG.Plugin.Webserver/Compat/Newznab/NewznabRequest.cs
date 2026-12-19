@@ -43,6 +43,11 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		public List<string> Excluded { get; private set; }
 
 		/// <summary>
+		/// The words of q a person would type, without the excluded ones: what the bots are asked for.
+		/// </summary>
+		public List<string> Title { get; private set; }
+
+		/// <summary>
 		/// Groups of tokens of which at least one has to match: release names write the same
 		/// episode as S02E05, 2x05 or 02x05. A token ending in * matches every token starting with it.
 		/// </summary>
@@ -68,6 +73,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		{
 			Required = new List<string>();
 			Excluded = new List<string>();
+			Title = new List<string>();
 			AnyOf = new List<string[]>();
 		}
 
@@ -92,6 +98,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 					else
 					{
 						request.Required.AddRange(Search.Packets.AnalyzeName(word));
+						request.Title.Add(word);
 					}
 				}
 			}

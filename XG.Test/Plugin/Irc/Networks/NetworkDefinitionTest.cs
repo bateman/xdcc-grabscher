@@ -1,0 +1,207 @@
+//
+//  NetworkDefinitionTest.cs
+//  This file is part of XG - XDCC Grabscher
+//  http://www.larsformella.de/lang/en/portfolio/programme-software/xg
+//
+//  This program is free software; you can redistribute it and/or modify
+//  it under the terms of the GNU General Public License as published by
+//  the Free Software Foundation; either version 2 of the License, or
+//  (at your option) any later version.
+//
+//  This program is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//  GNU General Public License for more details.
+//
+//  You should have received a copy of the GNU General Public License
+//  along with this program; if not, write to the Free Software
+//  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
+//
+
+
+using System;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using NUnit.Framework;
+using XG.Model.Domain;
+using XG.Plugin.Irc.Networks;
+
+namespace XG.Test.Plugin.Irc.Networks
+{
+	[TestFixture]
+	public class NetworkDefinitionTest
+	{
+		public const string Arabaphenix = @"{
+  ""id"": ""arabaphenix"",
+  ""name"": ""ArabaPhenix"",
+  ""server"": { ""host"": ""irc.arabaphenix.it"", ""port"": 6667 },
+  ""channels"": [ ""#arabafenice"" ],
+  ""search"": { ""noResult"": ""non ho trovato nulla"" },
+  ""botGroups"": [ { ""name"": ""serie"", ""nick"": ""^ArA\\|SerieTv\\|\\d+$"", ""categories"": [ ""tv"" ] } ]
+}";
+
+		static NetworkDefinition Valid()
+		{
+			return NetworkDefinition.FromJson(Arabaphenix);
+		}
+
+		static void AssertInvalid(NetworkDefinition aDefinition, string aExpected)
+		{
+			var errors = aDefinition.Validate();
+			Assert.IsTrue(errors.Any(e => e.Contains(aExpected)), "expected an error with '" + aExpected + "', got: " + string.Join("; ", errors));
+		}
+
+		[Test]
+		public void DefaultsTest()
+		{
+			var definition = Valid();
+			CollectionAssert.IsEmpty(definition.Validate());
+			Assert.IsTrue(definition.Enabled);
+			Assert.AreEqual("irc.arabaphenix.it", definition.Server.Host);
+			Assert.AreEqual(6667, definition.Server.Port);
+			Assert.AreEqual("xdcc search {query}", definition.Search.Command);
+			Assert.AreEqual(" ", definition.Search.Separator);
+			Assert.AreEqual(120, definition.Search.WarmupSeconds);
+			Assert.AreEqual(60, definition.Search.MinIntervalSeconds);
+			Assert.AreEqual(30, definition.Search.JitterSeconds);
+			Assert.AreEqual(100, definition.Search.MaxPerDay);
+			Assert.AreEqual(5, definition.Search.QueueLimit);
+			Assert.AreEqual(6, definition.Search.CacheHours);
+			Assert.AreEqual("non ho trovato nulla", definition.Search.NoResult);
+		}
+
+		[Test]
+		public void ResultPatternMatchesIrofferTest()
+		{
+			var result = NetworkDefinition.CompilePattern(new SearchDefinition().Result);
+
+			// as ArA|SerieTv|01 on irc.arabaphenix.it answered on 2026-12-19
+			var match = result.Match(" - Pack #3281 matches, \"MobLand.1x01.Stick.Or.Twist.ITA.AMZN.WEB-DLRip.x264-UBi.mkv\"");
+			Assert.IsTrue(match.Success);
+			Assert.AreEqual("3281", match.Groups["id"].Value);
+			Assert.AreEqual("MobLand.1x01.Stick.Or.Twist.ITA.AMZN.WEB-DLRip.x264-UBi.mkv", match.Groups["name"].Value);
+
+			Assert.IsFalse(result.Match("Sto cercando per \"mobland\"...").Success);
+			Assert.IsFalse(result.Match("Mi spiace, non ho trovato nulla. Prova con XDCC LIST").Success);
+			Assert.IsFalse(result.Match("#3281  267x [684M] MobLand.1x01.mkv").Success);
+		}
+
+		[Test]
+		public void MisspelledFieldTest()
+		{
+			// a typo must not fall back to a default silently
+			Assert.Catch<JsonException>(() => NetworkDefinition.FromJson(Arabaphenix.Replace("\"channels\"", "\"channel\"")));
+			Assert.Catch<JsonException>(() => NetworkDefinition.FromJson(Arabaphenix.Replace("\"noResult\"", "\"noresults\"")));
+		}
+
+		[Test]
+		public void InvalidDefinitionTest()
+		{
+			var definition = Valid();
+			definition.Id = "Araba Phenix";
+			AssertInvalid(definition, "id");
+
+			definition = Valid();
+			definition.Server.Port = 0;
+			AssertInvalid(definition, "server.port");
+
+			definition = Valid();
+			definition.Server.Host = " ";
+			AssertInvalid(definition, "server.host");
+
+			definition = Valid();
+			definition.Channels.Clear();
+			AssertInvalid(definition, "channels");
+
+			definition = Valid();
+			definition.Channels[0] = "arabafenice";
+			AssertInvalid(definition, "#");
+
+			definition = Valid();
+			definition.BotGroups[0].Nick = "^ArA|SerieTv|(";
+			AssertInvalid(definition, "not a valid regular expression");
+
+			definition = Valid();
+			definition.BotGroups[0].Categories[0] = "music";
+			AssertInvalid(definition, "categories");
+
+			definition = Valid();
+			definition.BotGroups.Clear();
+			AssertInvalid(definition, "botGroups");
+
+			definition = Valid();
+			definition.Search.Result = "Pack #(\\d+) matches";
+			AssertInvalid(definition, "(?<id>");
+
+			definition = Valid();
+			definition.Search.Command = "xdcc search";
+			AssertInvalid(definition, "{query}");
+
+			definition = Valid();
+			definition.Search.MinIntervalSeconds = 0;
+			AssertInvalid(definition, "minIntervalSeconds");
+		}
+
+		[Test]
+		public void LoadTest()
+		{
+			string folder = Path.Combine(Path.GetTempPath(), "xg-networks-" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			try
+			{
+				System.IO.File.WriteAllText(Path.Combine(folder, "a-arabaphenix.json"), Arabaphenix);
+				System.IO.File.WriteAllText(Path.Combine(folder, "b-broken.json"), "{ \"id\": ");
+				System.IO.File.WriteAllText(Path.Combine(folder, "c-disabled.json"), Arabaphenix.Replace("\"arabaphenix\"", "\"other\"").Replace("irc.arabaphenix.it", "irc.other.net").Replace("\"name\": \"ArabaPhenix\"", "\"name\": \"Other\", \"enabled\": false"));
+				System.IO.File.WriteAllText(Path.Combine(folder, "d-same-host.json"), Arabaphenix.Replace("\"arabaphenix\"", "\"copy\""));
+				System.IO.File.WriteAllText(Path.Combine(folder, "e-invalid.json"), Arabaphenix.Replace("\"arabaphenix\"", "\"invalid\"").Replace("irc.arabaphenix.it", "irc.invalid.net").Replace("[ \"tv\" ]", "[ \"music\" ]"));
+				System.IO.File.WriteAllText(Path.Combine(folder, "notes.txt"), "not a definition");
+
+				var definitions = NetworkDefinitions.Load(folder);
+				Assert.AreEqual(1, definitions.Count);
+				Assert.AreEqual("arabaphenix", definitions[0].Id);
+
+				Assert.AreEqual(0, NetworkDefinitions.Load(Path.Combine(folder, "missing")).Count);
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
+		}
+
+		[Test]
+		public void ApplyTest()
+		{
+			var servers = new Servers();
+			var other = new Server { Name = "irc.other.net", Port = 6667, Enabled = false };
+			servers.Add(other);
+			var otherChannel = new Channel { Name = "#other", Enabled = false, AskForVersion = true };
+			other.AddChannel(otherChannel);
+
+			var arabaphenix = Valid();
+			var known = NetworkDefinition.FromJson(Arabaphenix.Replace("\"arabaphenix\"", "\"other\"").Replace("irc.arabaphenix.it", "irc.other.net").Replace("6667", "6697").Replace("#arabafenice", "#other"));
+			NetworkDefinitions.Apply(servers, new[] { arabaphenix, known });
+
+			var server = servers.Server("irc.arabaphenix.it");
+			Assert.IsNotNull(server);
+			Assert.IsTrue(server.Enabled);
+			Assert.AreEqual(6667, server.Port);
+			var channel = server.Channel("#arabafenice");
+			Assert.IsNotNull(channel);
+			Assert.IsTrue(channel.Enabled);
+			Assert.IsFalse(channel.AskForVersion);
+
+			// what the user disabled stays disabled, asking every bot for its version is turned off
+			Assert.IsFalse(other.Enabled);
+			Assert.AreEqual(6697, other.Port);
+			Assert.IsFalse(otherChannel.Enabled);
+			Assert.IsFalse(otherChannel.AskForVersion);
+			Assert.AreEqual(1, other.Channels.Count);
+
+			// applying again changes nothing
+			NetworkDefinitions.Apply(servers, new[] { arabaphenix });
+			Assert.AreEqual(2, servers.All.Count());
+			Assert.AreEqual(1, server.Channels.Count);
+		}
+	}
+}

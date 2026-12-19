@@ -923,6 +923,27 @@ namespace XG.Plugin.Irc
 			return _client.GetIrcUser(aUser);
 		}
 
+		/// <summary>
+		/// The nicks in a channel XG joined, empty for any other channel.
+		/// </summary>
+		public IList<string> ChannelUsers(string aChannel)
+		{
+			var nicks = new List<string>();
+			var channel = _client.GetChannel(aChannel);
+			if (channel != null)
+			{
+				foreach (object user in ((System.Collections.IDictionary) channel.Users).Values)
+				{
+					var channelUser = user as ChannelUser;
+					if (channelUser != null)
+					{
+						nicks.Add(channelUser.Nick);
+					}
+				}
+			}
+			return nicks;
+		}
+
 		#endregion
 
 		#region IRC
