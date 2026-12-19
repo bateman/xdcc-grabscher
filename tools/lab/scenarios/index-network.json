@@ -1,0 +1,8 @@
+{
+  "id": "lab",
+  "name": "XG lab, searched on a fake xdcc.eu",
+  "server": { "host": "127.0.0.1", "port": 16667 },
+  "channels": [ "#lab" ],
+  "season": "{season}x",
+  "xdccEu": { "url": "http://127.0.0.1:15580/search.php" }
+}

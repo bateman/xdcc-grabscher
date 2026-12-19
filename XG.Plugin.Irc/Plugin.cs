@@ -44,6 +44,9 @@ namespace XG.Plugin.Irc
 
 		// the live search of each network definition, by server name; filled before the first connection
 		readonly Dictionary<string, Networks.BotSearch> _botSearches = new Dictionary<string, Networks.BotSearch>(StringComparer.OrdinalIgnoreCase);
+		readonly Dictionary<string, Networks.NetworkDefinition> _networks = new Dictionary<string, Networks.NetworkDefinition>(StringComparer.OrdinalIgnoreCase);
+		readonly Networks.XdccEuSearch _xdccEu = new Networks.XdccEuSearch();
+		readonly Parser.Types.Info.Packet _xdccEuPackets = new Parser.Types.Info.Packet();
 
 		readonly HashSet<IrcConnection> _connections = new HashSet<IrcConnection>();
 		readonly HashSet<BotDownload> _botDownloads = new HashSet<BotDownload>();
@@ -75,9 +78,14 @@ namespace XG.Plugin.Irc
 			PassiveDcc.Prepare();
 
 			var definitions = Networks.NetworkDefinitions.Load(Settings.Default.GetAppDataPath() + "networks");
-			foreach (var definition in definitions.Where(d => d.Search != null))
+			foreach (var definition in definitions)
 			{
-				_botSearches[Networks.NetworkDefinitions.HostName(definition)] = new Networks.BotSearch(definition);
+				string host = Networks.NetworkDefinitions.HostName(definition);
+				_networks[host] = definition;
+				if (definition.Search != null)
+				{
+					_botSearches[host] = new Networks.BotSearch(definition);
+				}
 			}
 			Networks.NetworkDefinitions.Apply(Servers, definitions);
 			LiveSearch.Provider = this;
@@ -129,10 +137,16 @@ namespace XG.Plugin.Irc
 			return aServer != null && _botSearches.TryGetValue(aServer.Name, out search) ? search : null;
 		}
 
+		Networks.NetworkDefinition FindNetwork(Server aServer)
+		{
+			Networks.NetworkDefinition network;
+			return aServer != null && _networks.TryGetValue(aServer.Name, out network) ? network : null;
+		}
+
 		/// <summary>
 		/// Asks the networks which are ready, and waits for their answers at most aMaxWait.
 		/// </summary>
-		public void Search(string aTitle, ICollection<string> aCategories, TimeSpan aMaxWait)
+		public void Search(string aTitle, int? aSeason, ICollection<string> aCategories, TimeSpan aMaxWait)
 		{
 			IrcConnection[] connections;
 			try
@@ -145,22 +159,33 @@ namespace XG.Plugin.Irc
 				return;
 			}
 
+			DateTime deadline = DateTime.Now + aMaxWait;
 			var requests = new List<Networks.SearchRequest>();
+			var indexed = new List<IrcConnection>();
 			foreach (var connection in connections)
 			{
-				var search = connection.BotSearch;
-				if (search != null && connection.SearchReady)
+				if (!connection.SearchReady)
 				{
-					requests.AddRange(search.Request(aTitle, aCategories));
+					continue;
+				}
+				var search = connection.BotSearch;
+				if (search != null)
+				{
+					requests.AddRange(search.Request(aTitle, aCategories, aSeason));
+				}
+				else if (connection.Network != null && connection.Network.XdccEu != null)
+				{
+					indexed.Add(connection);
 				}
 			}
+			// the bots answer at the pace of their queues meanwhile
+			SearchXdccEu(indexed, aTitle, aSeason, deadline);
 			if (requests.Count == 0)
 			{
 				return;
 			}
 
 			_log.Info("Search('" + aTitle + "') waits for " + string.Join(", ", requests.Select(r => r.ToString())));
-			DateTime deadline = DateTime.Now + aMaxWait;
 			foreach (var request in requests)
 			{
 				TimeSpan left = deadline - DateTime.Now;
@@ -169,6 +194,36 @@ namespace XG.Plugin.Irc
 					_log.Info("Search('" + aTitle + "') answers with what is known, " + request + " is not complete yet");
 					break;
 				}
+			}
+		}
+
+		/// <summary>
+		/// One request to xdcc.eu for all networks searched there with the same words, their
+		/// packs go into the model.
+		/// </summary>
+		void SearchXdccEu(IEnumerable<IrcConnection> aConnections, string aTitle, int? aSeason, DateTime aDeadline)
+		{
+			var searches = aConnections
+				.Select(c => new { Connection = c, Url = c.Network.XdccEu.Url, Query = Networks.BotSearch.FormatQuery(c.Network.SearchTitle(aTitle, aSeason), " ") })
+				.Where(s => s.Query.Length > 0)
+				.GroupBy(s => new { s.Url, s.Query });
+			foreach (var search in searches)
+			{
+				var rows = _xdccEu.Search(search.Key.Url, search.Key.Query, aDeadline - DateTime.Now);
+				if (rows == null)
+				{
+					continue;
+				}
+				var added = new List<string>();
+				foreach (var entry in search)
+				{
+					var connection = entry.Connection;
+					int count = Networks.XdccEuSearch.AddPacks(rows, connection.Network, connection.Server, connection.ChannelUsers, _xdccEuPackets);
+					// a server.host xdcc.eu writes differently keeps every row out
+					string hosts = count == 0 && rows.Count > 0 ? " (xdcc.eu names " + string.Join(", ", rows.Select(r => r.Host).Distinct(StringComparer.OrdinalIgnoreCase).Take(3)) + ")" : "";
+					added.Add(count + " for " + connection.Network.Id + hosts);
+				}
+				_log.Info("xdcc.eu '" + search.Key.Query + "': " + rows.Count + " packs, " + string.Join(", ", added) + "; the others are on other networks or channels, or their bot is not there");
 			}
 		}
 
@@ -244,6 +299,7 @@ namespace XG.Plugin.Irc
 					Server = aServer,
 					Parser = _parser,
 					Scheduler = Scheduler,
+					Network = FindNetwork(aServer),
 					BotSearch = FindSearch(aServer)
 				};
 				_connections.Add(connection);

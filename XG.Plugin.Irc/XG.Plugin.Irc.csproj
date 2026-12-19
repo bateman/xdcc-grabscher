@@ -133,6 +133,7 @@
     <Compile Include="Networks\NetworkDefinition.cs" />
     <Compile Include="Networks\NetworkDefinitions.cs" />
     <Compile Include="Networks\SearchQueue.cs" />
+    <Compile Include="Networks\XdccEu.cs" />
     <Compile Include="Parser\Types\Info\SearchAnswer.cs" />
   </ItemGroup>
   <ItemGroup>

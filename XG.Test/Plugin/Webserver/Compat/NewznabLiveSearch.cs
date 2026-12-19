@@ -41,9 +41,9 @@ namespace XG.Test.Plugin.Webserver.Compat
 			public readonly List<string> Asked = new List<string>();
 			public Action OnSearch;
 
-			public void Search(string aTitle, ICollection<string> aCategories, TimeSpan aMaxWait)
+			public void Search(string aTitle, int? aSeason, ICollection<string> aCategories, TimeSpan aMaxWait)
 			{
-				Asked.Add(aTitle + " [" + string.Join(",", aCategories) + "]");
+				Asked.Add(aTitle + (aSeason.HasValue ? " s" + aSeason : "") + " [" + string.Join(",", aCategories) + "]");
 				Assert.AreEqual(NewznabHandler.LiveSearchWait, aMaxWait);
 				if (OnSearch != null)
 				{
@@ -97,7 +97,36 @@ namespace XG.Test.Plugin.Webserver.Compat
 			Search("t", "movie", "q", "Some Movie 2014");
 			Search("t", "search", "q", "Lioness");
 			Search("t", "search", "q", "Lioness", "cat", "2000,5000");
-			CollectionAssert.AreEqual(new[] { "Altro Show [tv]", "Some Movie 2014 [movies]", "Lioness []", "Lioness [tv,movies]" }, _provider.Asked);
+			CollectionAssert.AreEqual(new[] { "Altro Show s2 [tv]", "Some Movie 2014 [movies]", "Lioness []", "Lioness [tv,movies]" }, _provider.Asked);
+		}
+
+		[Test]
+		public void SeasonOfTvSearchTest()
+		{
+			// a season search and an episode search name the season; a daily episode's "season" is its year
+			Search("t", "tvsearch", "q", "Altro Show", "season", "3");
+			Search("t", "tvsearch", "q", "Daily Show", "season", "2024", "ep", "05/12");
+			CollectionAssert.AreEqual(new[] { "Altro Show s3 [tv]", "Daily Show [tv]" }, _provider.Asked);
+		}
+
+		[Test]
+		public void SideFilesAreNotResultsTest()
+		{
+			// bots offer the subtitles next to the episode
+			_provider.OnSearch = () =>
+			{
+				_data.OnlineBot.AddPacket(new Packet { Id = 1549, Name = "Alice.In.Borderland.2x01.Episodio.1.iTALiAN.NFRip.XviD-Pir8.avi", Size = 367001600 });
+				_data.OnlineBot.AddPacket(new Packet { Id = 1550, Name = "Alice.In.Borderland.2x01.Episodio.1.iTALiAN.NFRip.XviD-Pir8.it.srt", Size = 40960 });
+				_data.OnlineBot.AddPacket(new Packet { Id = 1551, Name = "Alice.In.Borderland.2x01.Episodio.1.iTALiAN.NFRip.XviD-Pir8.srt", Size = 40960 });
+			};
+			var doc = Search("t", "tvsearch", "q", "Alice in Borderland", "season", "2", "ep", "1");
+			var titles = doc.SelectNodes("/rss/channel/item/title").Cast<XmlNode>().Select(n => n.InnerText).ToList();
+			CollectionAssert.AreEqual(new[] { "Alice.In.Borderland.2x01.Episodio.1.iTALiAN.NFRip.XviD-Pir8.avi" }, titles);
+			// left out by the index, not after it: the total counts what is returned, a page is full
+			Assert.AreEqual("1", doc.SelectSingleNode("//*[local-name()='response']/@total").Value);
+			Assert.IsTrue(XG.Plugin.Webserver.Search.Packets.IsSideFile("a.NFO"));
+			Assert.IsFalse(XG.Plugin.Webserver.Search.Packets.IsSideFile("Lab.Show.1x01.mkv"));
+			Assert.IsFalse(XG.Plugin.Webserver.Search.Packets.IsSideFile("no extension"));
 		}
 
 		[Test]

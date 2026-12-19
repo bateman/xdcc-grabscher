@@ -96,6 +96,23 @@ namespace XG.Test.Plugin.Irc.Networks
 		}
 
 		[Test]
+		public void SeasonIsAddedTest()
+		{
+			// ArA|SerieTv|02 needs 2 to 4 seconds a line: the whole series does not fit the answer, a season does
+			var definition = NetworkDefinition.FromJson(Definition.Replace("\"channels\"", "\"season\": \"{season}x\", \"channels\""));
+			var search = new BotSearch(definition, () => _now, new Random(1));
+			Assert.AreEqual(1, search.Request("Alice in Borderland", new[] { "tv" }, 3).Count);
+			Assert.AreEqual(1, search.Request("Alice in Borderland", new[] { "tv" }).Count);
+			search.Tick(() => _users, (bot, text) => _sent.Add(new KeyValuePair<string, string>(bot, text)));
+			Assert.AreEqual("xdcc search alice in borderland 3x", _sent.Single().Value);
+
+			// without a season in the definition the title alone is asked
+			Assert.AreEqual(1, _search.Request("Alice in Borderland", new[] { "tv" }, 3).Count);
+			Tick();
+			Assert.AreEqual("xdcc search alice in borderland", _sent.Last().Value);
+		}
+
+		[Test]
 		public void AsksOneBotOfTheGroupTest()
 		{
 			var requests = _search.Request("MobLand", new[] { "tv" });

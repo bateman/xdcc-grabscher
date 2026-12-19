@@ -1,8 +1,9 @@
 name: Lab
 
 # Runs the real XG against the fake IRC network of tools/lab: the live search of
-# bots that only answer "xdcc search" (check-search.sh), and downloads through the
-# SABnzbd API from good, flaky, refusing, mute, passive and silent bots (check.sh).
+# bots that only answer "xdcc search" (check-search.sh), the search on a fake
+# xdcc.eu page (check-index.sh), and downloads through the SABnzbd API from good,
+# flaky, refusing, mute, passive and silent bots (check.sh).
 
 on:
   pull_request:
@@ -26,6 +27,9 @@ jobs:
 
       - name: Live search
         run: tools/lab/check-search.sh "$RUNNER_TEMP/xg"
+
+      - name: Search on xdcc.eu
+        run: tools/lab/check-index.sh "$RUNNER_TEMP/xg"
 
       - name: Downloads
         run: tools/lab/check.sh "$RUNNER_TEMP/xg"

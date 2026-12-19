@@ -48,6 +48,11 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		public List<string> Title { get; private set; }
 
 		/// <summary>
+		/// The season of a tv search for a season or an episode, null for any other search.
+		/// </summary>
+		public int? Season { get; private set; }
+
+		/// <summary>
 		/// Groups of tokens of which at least one has to match: release names write the same
 		/// episode as S02E05, 2x05 or 02x05. A token ending in * matches every token starting with it.
 		/// </summary>
@@ -168,6 +173,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 
 			if (string.IsNullOrWhiteSpace(aEpisode))
 			{
+				Season = season;
 				// season search: every token starting with S02 (S02, S02E05, ...), 2x or 02x (2x05, 02x05)
 				AnyOf.Add(new[] { "s" + padded + "*", plain + "x*", padded + "x*" }.Distinct().ToArray());
 				return;
@@ -186,6 +192,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 			{
 				throw new NewznabException(NewznabException.IncorrectParameter, "Incorrect parameter (ep)");
 			}
+			Season = season;
 			string ep = episode.ToString("D2", CultureInfo.InvariantCulture);
 			AnyOf.Add(new[] { "s" + padded + "e" + ep, plain + "x" + ep, padded + "x" + ep }.Distinct().ToArray());
 		}

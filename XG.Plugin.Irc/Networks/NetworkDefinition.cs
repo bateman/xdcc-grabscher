@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -28,13 +29,17 @@ namespace XG.Plugin.Irc.Networks
 {
 	/// <summary>
 	/// One IRC network, read from a JSON file of the networks folder: where it is, which
-	/// channels to join and how to ask its bots for packs (the live search), with the limits
-	/// that keep XG from flooding them. A definition never holds credentials.
+	/// channels to join and how a title search finds its packs: by asking its bots (the live
+	/// search, with the limits that keep XG from flooding them) or on xdcc.eu.
+	/// A definition never holds credentials.
 	/// </summary>
 	public class NetworkDefinition
 	{
 		public const string CategoryTv = "tv";
 		public const string CategoryMovies = "movies";
+
+		const string SeasonPlain = "{season}";
+		const string SeasonPadded = "{season:2}";
 
 		static readonly Regex ValidId = new Regex("^[a-z0-9][a-z0-9_-]{0,63}$");
 
@@ -61,6 +66,21 @@ namespace XG.Plugin.Irc.Networks
 
 		[JsonProperty("botGroups")]
 		public List<BotGroupDefinition> BotGroups { get; set; }
+
+		/// <summary>
+		/// Searched on xdcc.eu instead of asking the bots: one web request finds the packs of every
+		/// such network, with their sizes, and no bot gets a message. Excludes search.
+		/// </summary>
+		[JsonProperty("xdccEu")]
+		public XdccEuDefinition XdccEu { get; set; }
+
+		/// <summary>
+		/// How the release names of the network write a season, {season} or {season:2} for 3 or 03:
+		/// "{season}x" for 3x01, "s{season:2}e" for S03E01. A search for a season or an episode adds
+		/// it to the title, so the answer holds that season only; without it the title alone is searched.
+		/// </summary>
+		[JsonProperty("season")]
+		public string Season { get; set; }
 
 		public NetworkDefinition()
 		{
@@ -116,6 +136,23 @@ namespace XG.Plugin.Irc.Networks
 					errors.Add("search needs at least one entry in botGroups");
 				}
 			}
+			if (XdccEu != null)
+			{
+				// asking the bots as well would undo what xdcc.eu saves them
+				if (Search != null)
+				{
+					errors.Add("search and xdccEu exclude each other");
+				}
+				errors.AddRange(XdccEu.Validate());
+			}
+			if (Season != null)
+			{
+				string rest = Season.Replace(SeasonPadded, "").Replace(SeasonPlain, "");
+				if (rest == Season || rest.Length > 8 || !rest.All(char.IsLetterOrDigit))
+				{
+					errors.Add("season must contain {season} or {season:2}, otherwise only letters and digits");
+				}
+			}
 			if (BotGroups != null)
 			{
 				foreach (var group in BotGroups)
@@ -129,6 +166,22 @@ namespace XG.Plugin.Irc.Networks
 				}
 			}
 			return errors;
+		}
+
+		/// <summary>
+		/// The title of a search, followed by the season in the network's own form when the
+		/// search names one and the definition says how release names write it.
+		/// </summary>
+		public string SearchTitle(string aTitle, int? aSeason)
+		{
+			if (aSeason == null || aSeason < 0 || Season == null)
+			{
+				return aTitle;
+			}
+			string season = Season
+				.Replace(SeasonPadded, aSeason.Value.ToString("D2", CultureInfo.InvariantCulture))
+				.Replace(SeasonPlain, aSeason.Value.ToString(CultureInfo.InvariantCulture));
+			return aTitle + " " + season;
 		}
 
 		/// <summary>
@@ -177,6 +230,36 @@ namespace XG.Plugin.Irc.Networks
 		public ServerDefinition()
 		{
 			Port = 6667;
+		}
+	}
+
+	/// <summary>
+	/// The search page of xdcc.eu. Its rows name the server, which has to be server.host,
+	/// and the channel, which has to be one of channels.
+	/// </summary>
+	public class XdccEuDefinition
+	{
+		public const string DefaultUrl = "https://www.xdcc.eu/search.php";
+
+		/// <summary>
+		/// Only the lab sets it, to a page of its own.
+		/// </summary>
+		[JsonProperty("url")]
+		public string Url { get; set; }
+
+		public XdccEuDefinition()
+		{
+			Url = DefaultUrl;
+		}
+
+		internal List<string> Validate()
+		{
+			Uri uri;
+			if (string.IsNullOrWhiteSpace(Url) || !Uri.TryCreate(Url, UriKind.Absolute, out uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) || !string.IsNullOrEmpty(uri.Query))
+			{
+				return new List<string> { "xdccEu.url must be an http or https address without a query" };
+			}
+			return new List<string>();
 		}
 	}
 

@@ -120,7 +120,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 			// the RSS feed never asks a bot, every *Arr polls it every few minutes; nor does a further page
 			if (!aRequest.IsRecent && aRequest.Title.Count > 0 && aRequest.Offset == 0)
 			{
-				LiveSearch.Search(string.Join(" ", aRequest.Title), LiveSearchCategories(aRequest.Categories), LiveSearchWait);
+				LiveSearch.Search(string.Join(" ", aRequest.Title), aRequest.Season, LiveSearchCategories(aRequest.Categories), LiveSearchWait);
 			}
 			var result = Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.AnyOf, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
 

@@ -43,6 +43,14 @@ then the IRC network in the middle of transfers, and sends garbage to both APIs.
 Every file must end up byte-identical, every job completed or failed, and XG must
 survive all of it.
 
+`tools/lab/check-search.sh <build dir>` searches through the Newznab API on a
+network whose bots only answer `xdcc search`: one bot of a group is asked once,
+never by the RSS feed, and the found episode downloads.
+
+`tools/lab/check-index.sh <build dir>` does the same with the search on a fake
+xdcc.eu page: one request for the title and the season, only the network's bots
+that are in the channel, sizes included, no subtitles, and no bot gets a question.
+
 `tools/lab/check-resume.sh <build dir>` breaks transfers midway, within one bot,
 across two bots offering the same file and with a passive bot, and fails unless
 XG resumes and the finished files are complete and byte-identical.
@@ -57,7 +65,8 @@ Files:
 - `scenarios/*.json` – bot setups
 - `XgLab.cs` – starts XG like XG.Application, seeds the lab server and API key
 - `kernel32shim.c` – lets the NuGet db4o build run on Linux Mono
-- `build.sh`, `run.sh`, `stop.sh`, `check.sh`, `check-resume.sh`, `torture.py`
+- `build.sh`, `run.sh`, `stop.sh`, `check.sh`, `check-resume.sh`, `check-search.sh`,
+  `check-index.sh`, `torture.py`
 
 Builds before the first-start fix may crash once while creating `xgsnapshots.db`
 (an existing issue in the RRD code); starting them again works.
