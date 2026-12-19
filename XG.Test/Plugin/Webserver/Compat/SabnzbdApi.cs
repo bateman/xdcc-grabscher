@@ -71,7 +71,7 @@ namespace XG.Test.Plugin.Webserver.Compat
 			pairs.Add(CompatTestData.ApiKey);
 			pairs.Add("output");
 			pairs.Add("json");
-			return JObject.Parse(_handler.Handle(CompatTestData.Query(pairs.ToArray()), aUpload));
+			return JObject.Parse(_handler.Handle(CompatTestData.Query(pairs.ToArray()), aUpload, null));
 		}
 
 		JObject Call(params string[] aPairs)
@@ -123,16 +123,16 @@ namespace XG.Test.Plugin.Webserver.Compat
 		[Test]
 		public void VersionTest()
 		{
-			var response = JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "version"), null));
+			var response = JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "version"), null, null));
 			Assert.AreEqual(SabnzbdHandler.CompatibilityVersion, (string)response["version"]);
 		}
 
 		[Test]
 		public void AuthenticationTest()
 		{
-			AssertError(JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "get_config"), null)), "API Key Required");
-			AssertError(JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "get_config", "apikey", "wrong"), null)), "API Key Incorrect");
-			AssertError(JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "queue", "apikey", Guid.NewGuid().ToString()), null)), "API Key Incorrect");
+			AssertError(JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "get_config"), null, null)), "API Key Required");
+			AssertError(JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "get_config", "apikey", "wrong"), null, null)), "API Key Incorrect");
+			AssertError(JObject.Parse(_handler.Handle(CompatTestData.Query("mode", "queue", "apikey", Guid.NewGuid().ToString()), null, null)), "API Key Incorrect");
 		}
 
 		[Test]

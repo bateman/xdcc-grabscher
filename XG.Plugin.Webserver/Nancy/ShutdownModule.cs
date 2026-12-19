@@ -26,6 +26,8 @@
 using Nancy;
 using Nancy.Responses;
 using System.IO;
+using System.Threading.Tasks;
+using XG.Plugin.Webserver.V1;
 
 namespace XG.Plugin.Webserver.Nancy
 {
@@ -36,11 +38,13 @@ namespace XG.Plugin.Webserver.Nancy
 			Post["/shutdown", true] = async(_, ct) =>
 			{
 				var password = new StreamReader(Request.Body).ReadToEnd();
-				if (password == Helper.PasswortHash)
+				if (Auth.FixedTimeEquals(password, Helper.PasswortHash))
 				{
 					Helper.FireShutdown(this, null);
 					return HttpStatusCode.OK;
 				}
+				// the hash is the login: guessing it here is as slow as at /login
+				await Task.Delay(Auth.FailedLoginDelay);
 				return HttpStatusCode.Forbidden;
 			};
 		}

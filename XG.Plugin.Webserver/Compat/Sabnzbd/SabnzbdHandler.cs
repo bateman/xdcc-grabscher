@@ -63,7 +63,8 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 
 		/// <param name="aParameters">query and form parameters, case insensitive</param>
 		/// <param name="aNzbUpload">the uploaded nzb of mode=addfile, if any</param>
-		public string Handle(IDictionary<string, string> aParameters, byte[] aNzbUpload)
+		/// <param name="aClient">the application calling, see CompatJob.ClientFromUserAgent; null if not known</param>
+		public string Handle(IDictionary<string, string> aParameters, byte[] aNzbUpload, string aClient)
 		{
 			try
 			{
@@ -95,9 +96,9 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 					case "get_cats":
 						return Serialize(new JObject { { "categories", new JArray(AllCategories().ToArray()) } });
 					case "addfile":
-						return AddFile(aParameters, aNzbUpload);
+						return AddFile(aParameters, aNzbUpload, aClient);
 					case "addurl":
-						return AddUrl(aParameters);
+						return AddUrl(aParameters, aClient);
 					case "queue":
 						return Queue(aParameters);
 					case "history":
@@ -181,7 +182,7 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 			return DefaultCategories.Concat(_tracker.Categories().Where(c => c != "*")).Distinct(StringComparer.OrdinalIgnoreCase);
 		}
 
-		string AddFile(IDictionary<string, string> aParameters, byte[] aNzbUpload)
+		string AddFile(IDictionary<string, string> aParameters, byte[] aNzbUpload, string aClient)
 		{
 			if (aNzbUpload == null || aNzbUpload.Length == 0)
 			{
@@ -199,7 +200,7 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 				return Error("Not an XG NZB: " + ex.Message);
 			}
 
-			return Add(nzb, aParameters);
+			return Add(nzb, aParameters, aClient);
 		}
 
 		/// <summary>
@@ -207,7 +208,7 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 		/// Only XG's own Newznab links are accepted and nothing is fetched: the packet guid is
 		/// taken from the link and validated like an uploaded nzb.
 		/// </summary>
-		string AddUrl(IDictionary<string, string> aParameters)
+		string AddUrl(IDictionary<string, string> aParameters, string aClient)
 		{
 			string url = Get(aParameters, "name");
 			Uri uri;
@@ -239,10 +240,10 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 				return Error("The XG packet changed since it was found");
 			}
 
-			return Add(new Nzb.SyntheticNzb(packet.Guid, Newznab.NewznabHandler.PacketTitle(packet), Newznab.NewznabHandler.PacketSize(packet)), aParameters);
+			return Add(new Nzb.SyntheticNzb(packet.Guid, Newznab.NewznabHandler.PacketTitle(packet), Newznab.NewznabHandler.PacketSize(packet)), aParameters, aClient);
 		}
 
-		string Add(Nzb.SyntheticNzb aNzb, IDictionary<string, string> aParameters)
+		string Add(Nzb.SyntheticNzb aNzb, IDictionary<string, string> aParameters, string aClient)
 		{
 			int priority;
 			if (!int.TryParse(Get(aParameters, "priority"), NumberStyles.Integer, CultureInfo.InvariantCulture, out priority))
@@ -250,7 +251,7 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 				priority = -100;
 			}
 
-			var job = _tracker.Add(aNzb, Get(aParameters, "cat"), priority);
+			var job = _tracker.Add(aNzb, Get(aParameters, "cat"), priority, aClient);
 			return Serialize(new JObject { { "status", true }, { "nzo_ids", new JArray(job.Id) } });
 		}
 

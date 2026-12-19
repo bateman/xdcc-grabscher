@@ -199,6 +199,21 @@ namespace XG.Model.Domain
 			return null;
 		}
 
+		/// <summary>
+		/// The number of children, without copying them as Children does.
+		/// </summary>
+		public int ChildCount
+		{
+			get
+			{
+				Activate(ActivationPurpose.Read);
+				lock (_children)
+				{
+					return _children.Count;
+				}
+			}
+		}
+
 		protected abstract bool DuplicateChildExists(AObject aObject);
 
 		#endregion

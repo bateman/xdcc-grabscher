@@ -88,6 +88,17 @@ namespace XG.Plugin.Irc
 				}
 			}
 			Networks.NetworkDefinitions.Apply(Servers, definitions, Settings.Default.GetAppDataPath() + "networks.hosts");
+			LoadedNetworks.All = definitions.Select(d => new NetworkSummary
+			{
+				Id = d.Id,
+				File = d.FileName,
+				Name = d.Name,
+				Host = Networks.NetworkDefinitions.HostName(d),
+				Port = d.Server.Port,
+				Channels = d.Channels.ToList(),
+				XdccEu = d.XdccEu != null,
+				Search = d.Search != null
+			}).ToList();
 			LiveSearch.Provider = this;
 
 			foreach (Server server in Servers.All)

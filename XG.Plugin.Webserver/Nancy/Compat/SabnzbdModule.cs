@@ -45,7 +45,7 @@ namespace XG.Plugin.Webserver.Nancy.Compat
 		Response Handle()
 		{
 			var handler = Handler;
-			string json = handler != null ? handler.Handle(Parameters(), ReadUpload()) : SabnzbdHandler.Error("XG is starting");
+			string json = handler != null ? handler.Handle(Parameters(), ReadUpload(), CompatJob.ClientFromUserAgent(Request.Headers.UserAgent)) : SabnzbdHandler.Error("XG is starting");
 			return Utf8(json, SabnzbdHandler.ContentType);
 		}
 

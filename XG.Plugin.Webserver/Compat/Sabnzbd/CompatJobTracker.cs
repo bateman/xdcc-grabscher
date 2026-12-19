@@ -255,7 +255,8 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 		/// <summary>
 		/// Registers a job for a packet and starts the download with the normal XG machinery.
 		/// </summary>
-		public CompatJob Add(Nzb.SyntheticNzb aNzb, string aCategory, int aPriority)
+		/// <param name="aClient">the application adding the job, see CompatJob.ClientFromUserAgent; null if not known</param>
+		public CompatJob Add(Nzb.SyntheticNzb aNzb, string aCategory, int aPriority, string aClient = null)
 		{
 			var packet = _packetLookup(aNzb.PacketGuid);
 			if (packet == null)
@@ -286,6 +287,7 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 						PacketGuid = packet.Guid,
 						Title = title,
 						Category = string.IsNullOrWhiteSpace(aCategory) ? "*" : aCategory.Trim(),
+						Client = aClient,
 						Priority = aPriority,
 						Added = DateTime.UtcNow,
 						State = CompatJobState.Active,
@@ -348,6 +350,20 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 				item.Status = "Downloading";
 			}
 			return item;
+		}
+
+		/// <summary>
+		/// Copies of the jobs not finished yet, oldest first.
+		/// </summary>
+		public List<CompatJob> Active()
+		{
+			lock (_lock)
+			{
+				return (from job in _jobs
+				        where job.State == CompatJobState.Active
+				        orderby job.Added
+				        select job.Clone()).ToList();
+			}
 		}
 
 		public List<CompatJob> History(string aCategory)

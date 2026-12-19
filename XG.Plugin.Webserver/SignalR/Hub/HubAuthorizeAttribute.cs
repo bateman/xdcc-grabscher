@@ -45,7 +45,7 @@ namespace XG.Plugin.Webserver.SignalR.Hub
 
 		static bool LoggedIn (IRequest request)
 		{
-			return request.Cookies.ContainsKey("xg.password") && request.Cookies["xg.password"].Value == Helper.PasswortHash;
+			return request.Cookies.ContainsKey(V1.Auth.CookieName) && V1.Auth.IsLoggedIn(request.Cookies[V1.Auth.CookieName].Value, Helper.PasswortHash);
 		}
 	}
 }

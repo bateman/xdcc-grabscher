@@ -3,7 +3,8 @@ name: Tests
 # Builds XG with Mono 6.12, as the Dockerfile does, and runs the tests of the
 # parts a change to the *Arr integration touches: packet search, the Newznab
 # indexer and the SABnzbd client, the network definitions and live bot search,
-# and the announcement parsers that turn bot lines into packets.
+# the announcement parsers that turn bot lines into packets, and the web API v1
+# of the new web interface (its tests are in XG.Test.Plugin.Webserver.V1).
 
 on:
   pull_request:

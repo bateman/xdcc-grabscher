@@ -1,0 +1,941 @@
+//
+//  ApiV1Module.cs
+//  This file is part of XG - XDCC Grabscher
+//  http://www.larsformella.de/lang/en/portfolio/programme-software/xg
+//
+//  This program is free software; you can redistribute it and/or modify
+//  it under the terms of the GNU General Public License as published by
+//  the Free Software Foundation; either version 2 of the License, or
+//  (at your option) any later version.
+//
+//  This program is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//  GNU General Public License for more details.
+//
+//  You should have received a copy of the GNU General Public License
+//  along with this program; if not, write to the Free Software
+//  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
+//
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading.Tasks;
+using log4net;
+using Nancy;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using XG.Business.Helper;
+using XG.Config.Properties;
+using XG.Model.Domain;
+using XG.Plugin.Webserver.Compat.Newznab;
+using XG.Plugin.Webserver.Compat.Sabnzbd;
+using WebHelper = XG.Plugin.Webserver.Nancy.Helper;
+using PacketIndex = XG.Plugin.Webserver.Search.Packets;
+
+namespace XG.Plugin.Webserver.V1
+{
+	/// <summary>
+	/// The web API v1 of the new web interface: JSON, logged in with the cookie of the old one.
+	/// Writes need the X-Requested-With header (see Auth.Decide).
+	/// </summary>
+	public class ApiV1Module : NancyModule
+	{
+		static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+		public const string BasePath = "/api/v1";
+		const int MaxBodyBytes = 64 * 1024;
+
+		static readonly string[] SortKeys = { "name", "id", "size", "lastUpdated", "lastMentioned" };
+
+		public ApiV1Module() : base(BasePath)
+		{
+			Before += ctx => CheckAccess(ctx);
+
+			Post["/login", true] = async (_, ct) => await Login();
+			Post["/logout"] = _ => Run(Logout);
+			Get["/auth"] = _ => Run(() => Ok(new JObject { { "loggedIn", Auth.IsLoggedIn(Cookie(Request), WebHelper.PasswortHash) } }));
+
+			Get["/system/status"] = _ => Run(Status);
+
+			Get["/servers"] = _ => Run(() => Ok(WebHelper.Servers.All.OrderBy(s => s.Name).Select(Map.Server).ToList()));
+			Post["/servers"] = _ => Run(AddServer);
+			Put["/servers/{guid}"] = p => { string guid = (string)p.guid; return Run(() => UpdateServer(guid)); };
+			Delete["/servers/{guid}"] = p => { string guid = (string)p.guid; return Run(() => DeleteServer(guid)); };
+
+			Get["/channels"] = _ => Run(ListChannels);
+			Post["/channels"] = _ => Run(AddChannel);
+			Put["/channels/{guid}"] = p => { string guid = (string)p.guid; return Run(() => UpdateChannel(guid)); };
+			Delete["/channels/{guid}"] = p => { string guid = (string)p.guid; return Run(() => DeleteChannel(guid)); };
+
+			Get["/bots"] = _ => Run(ListBots);
+
+			Get["/packets"] = _ => Run(ListPackets);
+			Put["/packets/{guid}"] = p => { string guid = (string)p.guid; return Run(() => UpdatePacket(guid)); };
+
+			Get["/files"] = _ => Run(ListFiles);
+			Delete["/files/{guid}"] = p => { string guid = (string)p.guid; return Run(() => DeleteFile(guid)); };
+
+			Get["/history"] = _ => Run(ListHistory);
+
+			Get["/searches"] = _ => Run(() => Ok(WebHelper.Searches.All.OrderBy(s => s.Name).Select(Map.Search).ToList()));
+			Post["/searches"] = _ => Run(AddSearch);
+			Delete["/searches/{guid}"] = p => { string guid = (string)p.guid; return Run(() => DeleteSearch(guid)); };
+
+			Get["/apikeys"] = _ => Run(() => Ok(WebHelper.ApiKeys.All.OrderBy(k => k.Name).Select(Map.ApiKey).ToList()));
+			Post["/apikeys"] = _ => Run(AddApiKey);
+			Put["/apikeys/{guid}"] = p => { string guid = (string)p.guid; return Run(() => UpdateApiKey(guid)); };
+			Delete["/apikeys/{guid}"] = p => { string guid = (string)p.guid; return Run(() => DeleteApiKey(guid)); };
+
+			Get["/networks"] = _ => Run(() => Ok(LoadedNetworks.All.Select(n => Map.Network(n, !string.IsNullOrEmpty(Settings.Default.IrcPasswort))).ToList()));
+
+			Get["/notifications"] = _ => Run(ListNotifications);
+
+			Get["/config"] = _ => Run(() => Ok(ConfigResource.From(Settings.Default)));
+			Put["/config"] = _ => Run(UpdateConfig);
+
+			Get["/release"] = _ => Run(SearchReleases);
+			Post["/release"] = _ => Run(DownloadRelease);
+		}
+
+		#region AUTH
+
+		Response CheckAccess(NancyContext aContext)
+		{
+			string path = aContext.Request.Path ?? "";
+			if (path.StartsWith(BasePath, StringComparison.OrdinalIgnoreCase))
+			{
+				path = path.Substring(BasePath.Length);
+			}
+			var access = Auth.Decide(aContext.Request.Method, path, Cookie(aContext.Request), WebHelper.PasswortHash, Header(aContext.Request, "X-Requested-With"));
+			switch (access)
+			{
+				case Access.NotLoggedIn:
+					return Error(HttpStatusCode.Unauthorized, "Not logged in");
+				case Access.NoCsrfHeader:
+					return Error(HttpStatusCode.Forbidden, "Writes need the X-Requested-With header");
+				default:
+					return null;
+			}
+		}
+
+		async Task<Response> Login()
+		{
+			string password = null;
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			if (body != null)
+			{
+				password = new BodyReader(body, errors).String("password", 4096);
+			}
+			if (errors.Count > 0 || password == null)
+			{
+				return Error(HttpStatusCode.BadRequest, "password is required");
+			}
+
+			string hash = Auth.HashPassword(WebHelper.Salt, password);
+			if (!Auth.FixedTimeEquals(hash, WebHelper.PasswortHash))
+			{
+				Log.Warn("Login() wrong password from " + Request.UserHostAddress);
+				await Task.Delay(Auth.FailedLoginDelay);
+				return Error(HttpStatusCode.Unauthorized, "Wrong password");
+			}
+
+			var response = new Response { StatusCode = HttpStatusCode.NoContent };
+			response.Headers["Set-Cookie"] = Auth.LoginCookie(WebHelper.PasswortHash, Header(Request, "X-Forwarded-Proto"));
+			return response;
+		}
+
+		Response Logout()
+		{
+			var response = new Response { StatusCode = HttpStatusCode.NoContent };
+			response.Headers["Set-Cookie"] = Auth.LogoutCookie(Header(Request, "X-Forwarded-Proto"));
+			return response;
+		}
+
+		#endregion
+
+		#region SYSTEM
+
+		Response Status()
+		{
+			var start = WebHelper.StartTime;
+			return Ok(new StatusResource
+			{
+				Version = Settings.Default.XgVersion,
+				StartTime = start,
+				UptimeSeconds = (Int64)Math.Max(0, (DateTime.UtcNow - start).TotalSeconds),
+				Runtime = RuntimeName()
+			});
+		}
+
+		static string RuntimeName()
+		{
+			try
+			{
+				var mono = Type.GetType("Mono.Runtime");
+				var displayName = mono != null ? mono.GetMethod("GetDisplayName", BindingFlags.NonPublic | BindingFlags.Static) : null;
+				if (displayName != null)
+				{
+					return "Mono " + displayName.Invoke(null, null);
+				}
+			}
+			catch (Exception)
+			{
+				// only informative
+			}
+			return ".NET " + Environment.Version;
+		}
+
+		#endregion
+
+		#region SERVERS AND CHANNELS
+
+		Response AddServer()
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			var reader = new BodyReader(body, errors);
+			string name = reader.String("name", 255);
+			int? port = reader.Int("port", 1, 65535);
+			if (errors.Count == 0 && (name == null || name.Trim().Length == 0 || name.Trim().Any(char.IsWhiteSpace)))
+			{
+				errors.Add("name is required, without spaces");
+			}
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+
+			name = name.Trim();
+			// like the old web interface: ircs:// means TLS, on 6697 unless a port is given
+			int defaultPort = name.StartsWith("ircs://", StringComparison.OrdinalIgnoreCase) ? 6697 : 6667;
+			if (!WebHelper.Servers.Add(name, port ?? defaultPort))
+			{
+				return Error(HttpStatusCode.BadRequest, "There is a server with this name already");
+			}
+			var server = WebHelper.Servers.Server(name);
+			return Ok(Map.Server(server), HttpStatusCode.Created);
+		}
+
+		Response UpdateServer(string aGuid)
+		{
+			Response error;
+			var server = Find(aGuid, FindServer, out error);
+			if (server == null)
+			{
+				return error;
+			}
+			bool? enabled;
+			if (!ReadEnabled(out enabled, out error))
+			{
+				return error;
+			}
+			server.Enabled = enabled.Value;
+			return Ok(Map.Server(server));
+		}
+
+		Response DeleteServer(string aGuid)
+		{
+			Response error;
+			var server = Find(aGuid, FindServer, out error);
+			if (server == null)
+			{
+				return error;
+			}
+			WebHelper.Servers.Remove(server);
+			return NoContent();
+		}
+
+		Response ListChannels()
+		{
+			var query = Query();
+			IEnumerable<Server> servers = WebHelper.Servers.All;
+			string serverGuid = Param(query, "server");
+			if (!string.IsNullOrWhiteSpace(serverGuid))
+			{
+				Response error;
+				var server = Find(serverGuid, FindServer, out error);
+				if (server == null)
+				{
+					return error;
+				}
+				servers = new[] { server };
+			}
+			return Ok((from server in servers.OrderBy(s => s.Name)
+			           from channel in server.Channels.OrderBy(c => c.Name)
+			           select Map.Channel(channel)).ToList());
+		}
+
+		Response AddChannel()
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			var reader = new BodyReader(body, errors);
+			var serverGuid = reader.ReadGuid("serverGuid");
+			string name = reader.String("name", 200);
+			if (errors.Count == 0 && serverGuid == null)
+			{
+				errors.Add("serverGuid is required");
+			}
+			if (errors.Count == 0 && (name == null || name.Trim().TrimStart('#').Length == 0 || name.Trim().Any(char.IsWhiteSpace)))
+			{
+				errors.Add("name is required, without spaces");
+			}
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+
+			var server = FindServer(serverGuid.Value);
+			if (server == null)
+			{
+				return Error(HttpStatusCode.NotFound, "Unknown server");
+			}
+			name = name.Trim();
+			if (!name.StartsWith("#", StringComparison.Ordinal))
+			{
+				name = "#" + name;
+			}
+			// like the old web interface
+			var channel = new Channel { Name = name, Enabled = true };
+			if (!server.AddChannel(channel))
+			{
+				return Error(HttpStatusCode.BadRequest, "The server has this channel already");
+			}
+			return Ok(Map.Channel(channel), HttpStatusCode.Created);
+		}
+
+		Response UpdateChannel(string aGuid)
+		{
+			Response error;
+			var channel = Find(aGuid, FindChannel, out error);
+			if (channel == null)
+			{
+				return error;
+			}
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			var reader = new BodyReader(body, errors);
+			bool? enabled = reader.Bool("enabled");
+			bool? askForVersion = reader.Bool("askForVersion");
+			if (errors.Count == 0 && enabled == null && askForVersion == null)
+			{
+				errors.Add("enabled or askForVersion is required");
+			}
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+
+			if (askForVersion.HasValue)
+			{
+				channel.AskForVersion = askForVersion.Value;
+				channel.Commit();
+			}
+			if (enabled.HasValue)
+			{
+				channel.Enabled = enabled.Value;
+			}
+			return Ok(Map.Channel(channel));
+		}
+
+		Response DeleteChannel(string aGuid)
+		{
+			Response error;
+			var channel = Find(aGuid, FindChannel, out error);
+			if (channel == null)
+			{
+				return error;
+			}
+			channel.Parent.RemoveChannel(channel);
+			return NoContent();
+		}
+
+		Response ListBots()
+		{
+			var query = Query();
+			IEnumerable<Channel> channels = WebHelper.Servers.All.SelectMany(s => s.Channels);
+			string channelGuid = Param(query, "channel");
+			if (!string.IsNullOrWhiteSpace(channelGuid))
+			{
+				Response error;
+				var channel = Find(channelGuid, FindChannel, out error);
+				if (channel == null)
+				{
+					return error;
+				}
+				channels = new[] { channel };
+			}
+			var files = WebHelper.Files.All.ToList();
+			return Ok((from channel in channels
+			           from bot in channel.Bots
+			           orderby bot.Name
+			           select Map.Bot(bot, files)).ToList());
+		}
+
+		#endregion
+
+		#region PACKETS AND FILES
+
+		Response ListPackets()
+		{
+			var query = Query();
+			int page, pageSize;
+			string error = Paging.Parse(Param(query, "page"), Param(query, "pageSize"), out page, out pageSize);
+			if (error != null)
+			{
+				return Error(HttpStatusCode.BadRequest, error);
+			}
+			string sortKey = Param(query, "sortKey") ?? "name";
+			if (!SortKeys.Contains(sortKey))
+			{
+				return Error(HttpStatusCode.BadRequest, "sortKey must be one of " + string.Join(", ", SortKeys));
+			}
+			string sortDirection = Param(query, "sortDirection") ?? Paging.Ascending;
+			if (sortDirection != Paging.Ascending && sortDirection != Paging.Descending)
+			{
+				return Error(HttpStatusCode.BadRequest, "sortDirection must be ascending or descending");
+			}
+			bool descending = sortDirection == Paging.Descending;
+			bool offline;
+			if (!ParseBool(Param(query, "offline"), false, out offline))
+			{
+				return Error(HttpStatusCode.BadRequest, "offline must be true or false");
+			}
+			Int64 size = 0;
+			string sizeText = Param(query, "size");
+			if (!string.IsNullOrWhiteSpace(sizeText) && (!Int64.TryParse(sizeText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out size) || size < 0))
+			{
+				return Error(HttpStatusCode.BadRequest, "size must be a whole number from 0");
+			}
+
+			string botGuid = Param(query, "bot");
+			if (!string.IsNullOrWhiteSpace(botGuid))
+			{
+				Response notFound;
+				var bot = Find(botGuid, FindBot, out notFound);
+				if (bot == null)
+				{
+					return notFound;
+				}
+				return Ok(Paging.Create(SortPackets(bot.Packets, sortKey, descending), page, pageSize, sortKey, sortDirection).Select(Map.Packet));
+			}
+
+			if (HasControl(Param(query, "term")))
+			{
+				return Error(HttpStatusCode.BadRequest, "term must not contain control characters");
+			}
+			// the search of the old web interface; its sort fields are the PascalCase ones
+			string field = char.ToUpperInvariant(sortKey[0]) + sortKey.Substring(1);
+			var results = PacketIndex.GetResults(new XG.Model.Domain.Search { Name = Param(query, "term") ?? "", Size = size }, offline, (page - 1) * pageSize, pageSize, field, descending);
+			var records = (from packets in results.Packets.Values from packet in packets where packet != null select Map.Packet(packet)).ToList();
+			return Ok(new PagedResult<PacketResource>
+			{
+				Page = page,
+				PageSize = pageSize,
+				SortKey = sortKey,
+				SortDirection = sortDirection,
+				TotalRecords = results.Total,
+				Records = records
+			});
+		}
+
+		static IEnumerable<Packet> SortPackets(IEnumerable<Packet> aPackets, string aSortKey, bool aDescending)
+		{
+			switch (aSortKey)
+			{
+				case "id":
+					return aDescending ? aPackets.OrderByDescending(p => p.Id) : aPackets.OrderBy(p => p.Id);
+				case "size":
+					return aDescending ? aPackets.OrderByDescending(NewznabHandler.PacketSize) : aPackets.OrderBy(NewznabHandler.PacketSize);
+				case "lastUpdated":
+					return aDescending ? aPackets.OrderByDescending(p => p.LastUpdated) : aPackets.OrderBy(p => p.LastUpdated);
+				case "lastMentioned":
+					return aDescending ? aPackets.OrderByDescending(p => p.LastMentioned) : aPackets.OrderBy(p => p.LastMentioned);
+				default:
+					return aDescending
+						? aPackets.OrderByDescending(NewznabHandler.PacketTitle, StringComparer.OrdinalIgnoreCase)
+						: aPackets.OrderBy(NewznabHandler.PacketTitle, StringComparer.OrdinalIgnoreCase);
+			}
+		}
+
+		Response UpdatePacket(string aGuid)
+		{
+			Response error;
+			var packet = Find(aGuid, PacketIndex.GetPacket, out error);
+			if (packet == null)
+			{
+				return error;
+			}
+			bool? enabled;
+			if (!ReadEnabled(out enabled, out error))
+			{
+				return error;
+			}
+			// like the packet hub: the IRC plugin requests or cancels the download
+			packet.Enabled = enabled.Value;
+			return Ok(Map.Packet(packet));
+		}
+
+		Response ListFiles()
+		{
+			var jobs = ActiveJobs();
+			return Ok(WebHelper.Files.All.OrderBy(f => f.Name).Select(f => Map.File(f, jobs)).ToList());
+		}
+
+		Response DeleteFile(string aGuid)
+		{
+			Response error;
+			var file = Find(aGuid, g => WebHelper.Files.WithGuid(g) as File, out error);
+			if (file == null)
+			{
+				return error;
+			}
+			// like the file hub: a running download is cancelled, a part is removed
+			if (file.Packet != null)
+			{
+				file.Packet.Enabled = false;
+				file.Packet.Commit();
+			}
+			else
+			{
+				WebHelper.Files.Remove(file);
+			}
+			return NoContent();
+		}
+
+		static List<CompatJob> ActiveJobs()
+		{
+			var tracker = WebHelper.CompatJobTracker;
+			return tracker != null ? tracker.Active() : new List<CompatJob>();
+		}
+
+		Response ListHistory()
+		{
+			var query = Query();
+			int page, pageSize;
+			string error = Paging.Parse(Param(query, "page"), Param(query, "pageSize"), out page, out pageSize);
+			if (error != null)
+			{
+				return Error(HttpStatusCode.BadRequest, error);
+			}
+			var tracker = WebHelper.CompatJobTracker;
+			var jobs = tracker != null ? tracker.History(null) : new List<CompatJob>();
+			return Ok(Paging.Create(jobs, page, pageSize, "completed", Paging.Descending).Select(Map.History));
+		}
+
+		#endregion
+
+		#region SEARCHES, API KEYS, NOTIFICATIONS
+
+		Response AddSearch()
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			var reader = new BodyReader(body, errors);
+			string name = reader.String("name", 255);
+			Int64? size = reader.Long("size", 0, Int64.MaxValue);
+			if (errors.Count == 0 && (name == null || name.Trim().Length == 0))
+			{
+				errors.Add("name is required");
+			}
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+
+			// like the search hub, a search that exists is not added again
+			var search = WebHelper.Searches.WithParameters(name, size ?? 0);
+			if (search != null)
+			{
+				return Ok(Map.Search(search));
+			}
+			search = new XG.Model.Domain.Search { Name = name, Size = size ?? 0 };
+			WebHelper.Searches.Add(search);
+			return Ok(Map.Search(search), HttpStatusCode.Created);
+		}
+
+		Response DeleteSearch(string aGuid)
+		{
+			Response error;
+			var search = Find(aGuid, WebHelper.Searches.WithGuid, out error);
+			if (search == null)
+			{
+				return error;
+			}
+			WebHelper.Searches.Remove(search);
+			return NoContent();
+		}
+
+		Response AddApiKey()
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			string name = new BodyReader(body, errors).String("name", 100);
+			if (errors.Count == 0 && (name == null || name.Trim().Length == 0))
+			{
+				errors.Add("name is required");
+			}
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+			name = name.Trim();
+			if (WebHelper.ApiKeys.Named(name) != null)
+			{
+				return Error(HttpStatusCode.BadRequest, "There is an api key with this name already");
+			}
+			// like the old web interface, a new key starts disabled
+			var apiKey = new ApiKey { Name = name };
+			WebHelper.ApiKeys.Add(apiKey);
+			return Ok(Map.ApiKey(apiKey), HttpStatusCode.Created);
+		}
+
+		Response UpdateApiKey(string aGuid)
+		{
+			Response error;
+			var apiKey = Find(aGuid, WebHelper.ApiKeys.WithGuid, out error);
+			if (apiKey == null)
+			{
+				return error;
+			}
+			bool? enabled;
+			if (!ReadEnabled(out enabled, out error))
+			{
+				return error;
+			}
+			apiKey.Enabled = enabled.Value;
+			return Ok(Map.ApiKey(apiKey));
+		}
+
+		Response DeleteApiKey(string aGuid)
+		{
+			Response error;
+			var apiKey = Find(aGuid, WebHelper.ApiKeys.WithGuid, out error);
+			if (apiKey == null)
+			{
+				return error;
+			}
+			WebHelper.ApiKeys.Remove(apiKey);
+			return NoContent();
+		}
+
+		Response ListNotifications()
+		{
+			var query = Query();
+			int page, pageSize;
+			string error = Paging.Parse(Param(query, "page"), Param(query, "pageSize"), out page, out pageSize);
+			if (error != null)
+			{
+				return Error(HttpStatusCode.BadRequest, error);
+			}
+			var notifications = WebHelper.Notifications != null ? WebHelper.Notifications.All : new Notification[0];
+			return Ok(Paging.Create(notifications.OrderByDescending(n => n.Time), page, pageSize, "time", Paging.Descending).Select(Map.Notification));
+		}
+
+		#endregion
+
+		#region CONFIG
+
+		Response UpdateConfig()
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+			var update = ConfigUpdate.Parse(body, errors);
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+			update.ApplyTo(Settings.Default);
+			Settings.Default.Save();
+			Log.Info("UpdateConfig() saved the settings");
+			return Ok(ConfigResource.From(Settings.Default));
+		}
+
+		#endregion
+
+		#region RELEASES
+
+		/// <summary>
+		/// The search of the Newznab api, with the same asks to the bots and xdcc.eu.
+		/// </summary>
+		Response SearchReleases()
+		{
+			var query = Query();
+			if (HasControl(Param(query, "term")))
+			{
+				return Error(HttpStatusCode.BadRequest, "term must not contain control characters");
+			}
+			string season = Param(query, "season");
+			string episode = Param(query, "ep");
+			if (string.IsNullOrWhiteSpace(season) && !string.IsNullOrWhiteSpace(episode))
+			{
+				return Error(HttpStatusCode.BadRequest, "ep needs season");
+			}
+			var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+			{
+				{ "t", string.IsNullOrWhiteSpace(season) ? "search" : "tvsearch" },
+				{ "q", Param(query, "term") ?? "" },
+				{ "season", season },
+				{ "ep", episode }
+			};
+			NewznabRequest request;
+			try
+			{
+				request = NewznabRequest.Parse(parameters);
+			}
+			catch (NewznabException ex)
+			{
+				return Error(HttpStatusCode.BadRequest, ex.Message);
+			}
+
+			var result = NewznabHandler.FindPackets(request);
+			var now = DateTime.UtcNow;
+			var releases = (from packet in result.Packets
+			                where packet != null && !string.IsNullOrWhiteSpace(NewznabHandler.PacketTitle(packet))
+			                select Map.Release(packet, now)).ToList();
+			Log.Info("SearchReleases() '" + (Param(query, "term") ?? "") + "' returned " + releases.Count + " of " + result.Total);
+			return Ok(releases);
+		}
+
+		Response DownloadRelease()
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			var guid = new BodyReader(body, errors).ReadGuid("guid");
+			if (errors.Count == 0 && guid == null)
+			{
+				errors.Add("guid is required");
+			}
+			if (errors.Count > 0)
+			{
+				return Invalid(errors);
+			}
+			var packet = PacketIndex.GetPacket(guid.Value);
+			if (packet == null)
+			{
+				return Error(HttpStatusCode.NotFound, "Unknown packet");
+			}
+			packet.Enabled = true;
+			return Ok(Map.Packet(packet));
+		}
+
+		#endregion
+
+		#region LOOKUP
+
+		static Server FindServer(Guid aGuid)
+		{
+			return WebHelper.Servers.All.FirstOrDefault(s => s.Guid == aGuid);
+		}
+
+		static Channel FindChannel(Guid aGuid)
+		{
+			return WebHelper.Servers.All.SelectMany(s => s.Channels).FirstOrDefault(c => c.Guid == aGuid);
+		}
+
+		static Bot FindBot(Guid aGuid)
+		{
+			return WebHelper.Servers.All.SelectMany(s => s.Channels).SelectMany(c => c.Bots).FirstOrDefault(b => b.Guid == aGuid);
+		}
+
+		/// <summary>
+		/// The object of a guid of the url; error is 400 for something that is no guid and 404 for an unknown one.
+		/// </summary>
+		static T Find<T>(string aGuid, Func<Guid, T> aLookup, out Response aError) where T : class
+		{
+			Guid guid;
+			if (aGuid == null || !Guid.TryParse(aGuid.Trim(), out guid))
+			{
+				aError = Error(HttpStatusCode.BadRequest, "Invalid guid");
+				return null;
+			}
+			var obj = aLookup(guid);
+			aError = obj == null ? Error(HttpStatusCode.NotFound, "Unknown guid") : null;
+			return obj;
+		}
+
+		#endregion
+
+		#region REQUEST
+
+		static string Cookie(Request aRequest)
+		{
+			string cookie;
+			return aRequest.Cookies != null && aRequest.Cookies.TryGetValue(Auth.CookieName, out cookie) ? cookie : null;
+		}
+
+		static string Header(Request aRequest, string aName)
+		{
+			var values = aRequest.Headers[aName];
+			return values != null ? values.FirstOrDefault() : null;
+		}
+
+		Dictionary<string, string> Query()
+		{
+			var query = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+			var values = Request.Query as DynamicDictionary;
+			if (values != null)
+			{
+				foreach (var pair in values.ToDictionary())
+				{
+					var value = pair.Value is DynamicDictionaryValue ? ((DynamicDictionaryValue)pair.Value).Value : pair.Value;
+					query[pair.Key] = value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+				}
+			}
+			return query;
+		}
+
+		// a line break in a search term would forge lines in the log and reach the IRC search
+		internal static bool HasControl(string aValue)
+		{
+			return aValue != null && aValue.Any(char.IsControl);
+		}
+
+		static string Param(IDictionary<string, string> aQuery, string aName)
+		{
+			string value;
+			return aQuery.TryGetValue(aName, out value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+		}
+
+		static bool ParseBool(string aValue, bool aDefault, out bool aResult)
+		{
+			aResult = aDefault;
+			if (aValue == null)
+			{
+				return true;
+			}
+			switch (aValue.Trim().ToLowerInvariant())
+			{
+				case "true":
+				case "1":
+					aResult = true;
+					return true;
+				case "false":
+				case "0":
+					aResult = false;
+					return true;
+				default:
+					return false;
+			}
+		}
+
+		/// <summary>
+		/// The JSON object of the body; an empty body is an empty object.
+		/// </summary>
+		JObject ReadBody(List<string> aErrors)
+		{
+			try
+			{
+				var stream = Request.Body;
+				if (stream == null)
+				{
+					return new JObject();
+				}
+				if (stream.CanSeek)
+				{
+					stream.Position = 0;
+				}
+				var memory = new System.IO.MemoryStream();
+				var buffer = new byte[8192];
+				int read;
+				while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+				{
+					memory.Write(buffer, 0, read);
+					if (memory.Length > MaxBodyBytes)
+					{
+						aErrors.Add("The body is too large");
+						return null;
+					}
+				}
+				string text = Encoding.UTF8.GetString(memory.ToArray());
+				if (string.IsNullOrWhiteSpace(text))
+				{
+					return new JObject();
+				}
+				var token = Json.Parse(text);
+				if (token.Type != JTokenType.Object)
+				{
+					aErrors.Add("The body must be a JSON object");
+					return null;
+				}
+				return (JObject)token;
+			}
+			catch (JsonException)
+			{
+				aErrors.Add("The body is not valid JSON");
+				return null;
+			}
+		}
+
+		/// <summary>
+		/// The required enabled field of a PUT.
+		/// </summary>
+		bool ReadEnabled(out bool? aEnabled, out Response aError)
+		{
+			var errors = new List<string>();
+			var body = ReadBody(errors);
+			aEnabled = new BodyReader(body, errors).Bool("enabled");
+			if (errors.Count == 0 && aEnabled == null)
+			{
+				errors.Add("enabled is required");
+			}
+			aError = errors.Count > 0 ? Invalid(errors) : null;
+			return aError == null;
+		}
+
+		#endregion
+
+		#region RESPONSE
+
+		static Response Run(Func<Response> aAction)
+		{
+			try
+			{
+				return aAction();
+			}
+			catch (Exception ex)
+			{
+				Log.Error("api v1 request failed", ex);
+				return Error(HttpStatusCode.InternalServerError, "Internal error");
+			}
+		}
+
+		static Response Ok(object aObject, HttpStatusCode aStatus = HttpStatusCode.OK)
+		{
+			var bytes = Encoding.UTF8.GetBytes(Json.Serialize(aObject));
+			return new Response
+			{
+				StatusCode = aStatus,
+				ContentType = "application/json; charset=utf-8",
+				Contents = stream => stream.Write(bytes, 0, bytes.Length)
+			};
+		}
+
+		static Response NoContent()
+		{
+			return new Response { StatusCode = HttpStatusCode.NoContent };
+		}
+
+		static Response Error(HttpStatusCode aStatus, string aMessage)
+		{
+			return Ok(new JObject { { "message", aMessage } }, aStatus);
+		}
+
+		static Response Invalid(List<string> aErrors)
+		{
+			return Error(HttpStatusCode.BadRequest, string.Join("; ", aErrors));
+		}
+
+		#endregion
+	}
+}

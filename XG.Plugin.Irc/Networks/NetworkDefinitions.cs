@@ -75,6 +75,7 @@ namespace XG.Plugin.Irc.Networks
 					continue;
 				}
 				Log.Info("network definition " + name + " loaded: " + definition.Id + " on " + HostName(definition) + ":" + definition.Server.Port);
+				definition.FileName = name;
 				definitions.Add(definition);
 			}
 			return definitions;

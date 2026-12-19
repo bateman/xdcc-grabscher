@@ -48,6 +48,11 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 
 		public string Category { get; set; }
 
+		/// <summary>
+		/// The application that added the job, from its User-Agent (Sonarr, Radarr, Prowlarr); null if not known.
+		/// </summary>
+		public string Client { get; set; }
+
 		public int Priority { get; set; }
 
 		public DateTime Added { get; set; }
@@ -77,6 +82,31 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 		public DateTime? Finished { get; set; }
 
 		public string FailMessage { get; set; }
+
+		/// <summary>
+		/// The product name a User-Agent starts with ("Sonarr" of "Sonarr/4.0.11 (ubuntu 22.04)"),
+		/// letters, digits, dots, dashes and underscores only, at most 32 characters; null for none.
+		/// </summary>
+		public static string ClientFromUserAgent(string aUserAgent)
+		{
+			if (string.IsNullOrWhiteSpace(aUserAgent))
+			{
+				return null;
+			}
+			var builder = new System.Text.StringBuilder();
+			foreach (char c in aUserAgent.Trim())
+			{
+				if (c == '/' || char.IsWhiteSpace(c) || builder.Length == 32)
+				{
+					break;
+				}
+				if ((c < 128 && char.IsLetterOrDigit(c)) || c == '.' || c == '-' || c == '_')
+				{
+					builder.Append(c);
+				}
+			}
+			return builder.Length > 0 ? builder.ToString() : null;
+		}
 
 		public static string CreateId()
 		{

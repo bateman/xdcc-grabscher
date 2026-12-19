@@ -114,6 +114,18 @@ namespace XG.Test.Plugin.Webserver.Search
 		}
 
 		[Test]
+		public void SortByNameTest()
+		{
+			// sorted by the whole name, not by one of the words the Name field is tokenized into
+			var result = XG.Plugin.Webserver.Search.Packets.GetResults(new XG.Model.Domain.Search { Name = "dome", Size = 0 }, true, 0, 3, "Name", false);
+			Assert.AreEqual(9, result.Total);
+			CollectionAssert.AreEqual(new[] { "Ander.the.Dome.s01e05.mkv", "Under.the.Dome.s01e01.mkv", "Under.the.Dome.s01e01.mkv" }, result.Packets.First().Value.Select(p => p.Name));
+
+			result = XG.Plugin.Webserver.Search.Packets.GetResults(new XG.Model.Domain.Search { Name = "dome", Size = 0 }, true, 0, 1, "Name", true);
+			Assert.AreEqual("Under.the.Dome.s01e04.mkv", result.Packets.First().Value.First().Name);
+		}
+
+		[Test]
 		public void SearchSingleStringTest()
 		{
 			var result = GetResults("under", 0, true, 0, 4);
@@ -141,6 +153,15 @@ namespace XG.Test.Plugin.Webserver.Search
 			Assert.AreEqual(1, result.Packets.Count);
 			Assert.AreEqual(1, result.Packets.First().Value.Count());
 			Assert.AreEqual(205, result.Packets.First().Value.First().Size);
+		}
+
+		[Test]
+		public void SearchLikeTheNamesAreIndexedTest()
+		{
+			// dots and a colon as in a pasted title, an accent the index folds away
+			Assert.AreEqual(2, GetResults("Under.the.Dome: S01E04", 0, true, 0, 4).Total);
+			Assert.AreEqual(8, GetResults("Ünder", 0, true, 0, 4).Total);
+			Assert.AreEqual(1, GetResults("dome -Únder", 0, true, 0, 4).Total);
 		}
 
 		[Test]

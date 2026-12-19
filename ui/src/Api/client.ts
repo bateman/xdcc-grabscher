@@ -1,5 +1,5 @@
 // XDCCGetarr's /api/v1: cookie login, JSON, and the header XG wants on every
-// change (its CSRF guard).
+// request but the login (its CSRF guard).
 export const API_ROOT = '/api/v1';
 
 export class ApiError extends Error {
@@ -18,11 +18,11 @@ export async function api<T>(
   path: string,
   body?: unknown
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-
-  if (method !== 'GET') {
-    headers['X-Requested-With'] = 'XDCCGetarr';
-  }
+  // XG wants the header on every route but the login (its CSRF guard)
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'X-Requested-With': 'XDCCGetarr',
+  };
 
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';

@@ -186,8 +186,16 @@ namespace XG.Plugin.Webserver.Search
 
 		public static Results GetResults(Model.Domain.Search aSearch, bool aShowOfflineBots, int aStart, int aLimit, string aSort, bool aReverse)
 		{
+			// the near-real-time reader must be closed; every result is read before it is
+			using (var reader = _writer.GetReader())
+			{
+				return GetResults(new IndexSearcher(reader), aSearch, aShowOfflineBots, aStart, aLimit, aSort, aReverse);
+			}
+		}
+
+		static Results GetResults(IndexSearcher searcher, Model.Domain.Search aSearch, bool aShowOfflineBots, int aStart, int aLimit, string aSort, bool aReverse)
+		{
 			var sort = BuildSort(aSort, aReverse);
-			var searcher = new IndexSearcher(_writer.GetReader());
 
 			if (aSearch.Guid == Model.Domain.Search.SearchDownloads)
 			{
@@ -479,15 +487,14 @@ namespace XG.Plugin.Webserver.Search
 		static BooleanQuery BuildQuery(string aTerm, Int64 aSize, bool aShowOfflineBots)
 		{
 			var query = new BooleanQuery();
-			foreach (string str in aTerm.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+			// the words go through the analyzer of the names, as in NewznabRequest.Parse:
+			// Some.Show, "Show:", Pokémon and [Group] match what was indexed; a - in front leaves a word out
+			foreach (string word in aTerm.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
 			{
-				if (str.StartsWith("-", StringComparison.CurrentCulture))
+				bool exclude = word.Length > 1 && word.StartsWith("-", StringComparison.Ordinal);
+				foreach (string token in AnalyzeName(exclude ? word.Substring(1) : word))
 				{
-					query.Add(new TermQuery(new Term("Name", str.Substring(1))), Occur.MUST_NOT);
-				}
-				else
-				{
-					query.Add(new TermQuery(new Term("Name", str)), Occur.MUST);
+					query.Add(new TermQuery(new Term("Name", token)), exclude ? Occur.MUST_NOT : Occur.MUST);
 				}
 			}
 			query.Add(new TermRangeQuery("Size", aSize.ToString(SIZE_STRING), null, false, true), Occur.MUST);
@@ -522,7 +529,8 @@ namespace XG.Plugin.Webserver.Search
 					return new Sort(new SortField(aSort, SortField.LONG, aReverse));
 
 				default:
-					return new Sort(new SortField("Name", SortField.STRING, aReverse));
+					// Name is tokenized: Lucene would sort by one of its words, not by the name
+					return new Sort(new SortField("SortName", SortField.STRING, aReverse));
 			}
 		}
 
@@ -599,6 +607,7 @@ namespace XG.Plugin.Webserver.Search
 			doc.Add(new Field("Guid", aPacket.Guid.ToString(), Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Id", "" + aPacket.Id, Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Name", NormalizeName(name), Field.Store.YES, Field.Index.ANALYZED));
+			doc.Add(new Field("SortName", name.ToLowerInvariant(), Field.Store.NO, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Size", aPacket.Size.ToString(SIZE_STRING), Field.Store.YES, Field.Index.NOT_ANALYZED ));
 			doc.Add(new Field("Speed", "" + (aPacket.File != null ? aPacket.File.Speed : 0), Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("TimeMissing", "" + (aPacket.File != null ? aPacket.File.TimeMissing : 0), Field.Store.YES, Field.Index.NOT_ANALYZED));
