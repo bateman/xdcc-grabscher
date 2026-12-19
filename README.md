@@ -7,7 +7,7 @@
 
 It still reports itself as **XG 3.3.3.2**.
 
-**License:** GNU General Public License, version 3 or later ([LICENSE](LICENSE)). XG's files are licensed "version 2 or any later version", which allows it.
+**License:** GNU General Public License, version 3 or later ([LICENSE](LICENSE)). XG's files are licensed "version 2 or any later version", which allows it. The bundled third-party libraries (`packages/`, `XG.Plugin.Webserver/Resources/js/libs/`, `Resources/css/`) keep their own licenses.
 
 ## What's changed
 
