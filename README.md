@@ -1,10 +1,13 @@
-# XG 3.3.3.2 — Mono/Docker Compatibility Fork
+# XDCCGetarr
 
-This fork revives **XG (XDCC Grabscher) 3.3.0.0** for modern Mono and Docker environments.
+**XDCCGetarr** (still **XG** for short) downloads from XDCC bots on IRC and works as an indexer and download client for Prowlarr, Sonarr and Radarr. It is a hard fork, developed on its own since 2026-12-19, of:
 
-XG was originally created by **Lars Formella**. This fork preserves the original project, licensing, and attribution while applying compatibility and maintenance fixes needed to run XG on current systems.
+- **XG (XDCC Grabscher)** 3.3.0.0, created by **Lars Formella** (2012–2014). Its source files keep his copyright notices and still say "XG - XDCC Grabscher";
+- **xdcc-grabscher** 3.3.3.2 by CaptainEpix (2026), which revived XG for modern Mono and Docker. Its changes are listed below.
 
-This compatibility release is based on XG 3.3.0.0 and reports itself as **XG 3.3.3.2**.
+It still reports itself as **XG 3.3.3.2**.
+
+**License:** GNU General Public License, version 3 or later ([LICENSE](LICENSE)). XG's files are licensed "version 2 or any later version", which allows it.
 
 ## What's changed
 
@@ -61,35 +64,35 @@ This compatibility release is based on XG 3.3.0.0 and reports itself as **XG 3.3
 
 ### Prebuilt image
 
-Every release is published to the GitHub Container Registry:
+Every commit to `mono-2026` is published to the GitHub Container Registry, for amd64 and arm64:
 
 ```text
-ghcr.io/captainepix/xdcc-grabscher:latest
-ghcr.io/captainepix/xdcc-grabscher:3.3.3.2-mono2026
+ghcr.io/bateman/xdccgetarr:latest
+ghcr.io/bateman/xdccgetarr:3.3.3.2-<commit>
 ```
 
-`latest` follows the newest release; the versioned tag stays fixed. Use either one instead of `xdcc-grabscher:3.3.3.2` in the examples below if you do not want to build the image yourself.
+`latest` follows the newest commit; a versioned tag stays fixed. Use either one instead of `xdccgetarr` in the examples below if you do not want to build the image yourself. For now the same images are also published under the old name, `ghcr.io/bateman/xdcc-grabscher`.
 
-On **unRAID**, install *XDCC-Grabscher* from Community Applications. The template already contains the ports, paths and the optional settings described below.
+The unRAID template in Community Applications (*XDCC-Grabscher*) installs CaptainEpix's image, not this one.
 
 ### Build
 
 From the repository root:
 
 ```bash
-docker build -t xdcc-grabscher:3.3.3.2 .
+docker build -t xdccgetarr .
 ```
 
 ### Run
 
 ```bash
 docker run -d \
-  --name xdcc-grabscher \
+  --name xdccgetarr \
   --restart unless-stopped \
   -p 5556:5556 \
   -v /path/to/config:/config \
   -v /path/to/downloads:/config/.config/XG/dl \
-  xdcc-grabscher:3.3.3.2
+  xdccgetarr
 ```
 
 Then open:
@@ -157,12 +160,12 @@ Most bots open a port and XG connects to them. Some bots only offer **passive** 
 
 ```bash
 docker run -d \
-  --name xdcc-grabscher \
+  --name xdccgetarr \
   -p 5556:5556 -p 50000-50004:50000-50004 \
   -e XG_PASSIVE_DCC_PORTS=50000-50004 \
   -v /path/to/config:/config \
   -v /path/to/downloads:/config/.config/XG/dl \
-  xdcc-grabscher:3.3.3.2
+  xdccgetarr
 ```
 
 **Behind a VPN** (e.g. XG sharing the network of a gluetun container): the ports have to be forwarded by the VPN provider, and not every provider offers that. Because XG looks up its address through its own connection, it finds the VPN's address by itself. If the provider forwards a fixed port, set it in `XG_PASSIVE_DCC_PORTS`; if the forwarded port changes on every connection, share gluetun's port file with XG and point `XG_PASSIVE_DCC_PORTS_FILE` at it.
@@ -374,7 +377,7 @@ Packets you start yourself in the XG web interface have no category and stay in 
 | Job stays *queued* for a long time | The bot answered with a queue position. XG waits as long as the bot keeps it queued; the XG web interface shows the bot's last message. |
 | A downloaded file ends in `(1)` | A file with that name already existed in the target folder. XG never overwrites finished files. |
 
-The XG log (`docker logs xdcc-grabscher`) shows what happened to each grab: the request to the bot, its offer, and why a transfer failed.
+The XG log (`docker logs xdccgetarr`) shows what happened to each grab: the request to the bot, its offer, and why a transfer failed.
 
 ### Known limitations
 
