@@ -14,7 +14,7 @@ for (const [scheme, viewport] of [['dark', { width: 1440, height: 900 }], ['ligh
   await page.screenshot({ path: `${out}/${scheme}-login.png` });
   await page.fill('#password', 'test');
   await page.click('button[type=submit]');
-  await page.waitForSelector('nav');
+  await page.waitForSelector('#main-content');
   for (const route of pages) {
     await page.goto(base + route);
     await page.waitForLoadState('networkidle');
