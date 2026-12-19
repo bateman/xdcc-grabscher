@@ -201,6 +201,26 @@ namespace XG.Test.Plugin.Irc.Networks
 			Assert.IsNull(channel.Bot("ArA|SerieTv|09"));
 		}
 
+		[Test]
+		public void OtherHostsTest()
+		{
+			var definition = NetworkDefinition.FromJson(@"{ ""id"": ""irc-files"", ""server"": { ""host"": ""irc.irc-files.org"" }, ""channels"": [ ""#FILM"", ""#SERIE-TV"" ], ""xdccEu"": {} }");
+			var rows = new List<XdccEuRow>
+			{
+				// other networks: the network just does not have the title
+				Row("irc.arabaphenix.it", "#arabafenice", "ArA|SerieTv|01", 1540, "Alice.In.Borderland.1x01.mkv"),
+				Row("irc.coreirc.net", "#idlekings", "Core|01", 7, "Alice.In.Borderland.1x01.mkv")
+			};
+			CollectionAssert.IsEmpty(XdccEuSearch.OtherHosts(rows, definition));
+
+			// the network's channels under another host: that host is the hint, once
+			rows.Add(Row("irc.Irc-Files.net", "#film", "Film|Rich-Tv|01", 12, "Alice.In.Borderland.1x01.mkv"));
+			rows.Add(Row("irc.irc-files.net", "#SERIE-TV", "Serie|01", 13, "Alice.In.Borderland.1x02.mkv"));
+			// and not the host it already has
+			rows.Add(Row("IRC.irc-files.org", "#FILM", "Film|Rich-Tv|02", 14, "Alice.In.Borderland.1x01.mkv"));
+			CollectionAssert.AreEqual(new[] { "irc.Irc-Files.net" }, XdccEuSearch.OtherHosts(rows, definition));
+		}
+
 		static XdccEuRow Row(string aHost, string aChannel, string aBot, int aPack, string aName)
 		{
 			return new XdccEuRow { Host = aHost, Channel = aChannel, Bot = aBot, Pack = aPack, Name = aName, Size = 449L * 1024 * 1024 };

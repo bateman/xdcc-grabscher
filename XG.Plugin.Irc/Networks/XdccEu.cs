@@ -282,6 +282,23 @@ namespace XG.Plugin.Irc.Networks
 			return added;
 		}
 
+		/// <summary>
+		/// The hosts xdcc.eu writes for the network's own channels when they differ from its
+		/// server.host, which keeps every row of the network out. Rows of other channels tell
+		/// nothing: a network often just does not have the title.
+		/// </summary>
+		public static List<string> OtherHosts(IEnumerable<XdccEuRow> aRows, NetworkDefinition aNetwork)
+		{
+			string host = NetworkDefinitions.HostName(aNetwork);
+			var channels = new HashSet<string>(aNetwork.Channels, StringComparer.OrdinalIgnoreCase);
+			return aRows
+				.Where(r => channels.Contains(r.Channel) && !string.Equals(r.Host, host, StringComparison.OrdinalIgnoreCase))
+				.Select(r => r.Host)
+				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.Take(3)
+				.ToList();
+		}
+
 		static string Fetch(string aUrl, TimeSpan aTimeout)
 		{
 			var request = (HttpWebRequest) WebRequest.Create(aUrl);

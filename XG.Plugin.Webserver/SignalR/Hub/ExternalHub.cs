@@ -37,6 +37,8 @@ using XG.Config.Properties;
 
 namespace XG.Plugin.Webserver.SignalR.Hub
 {
+	// ParseXdccLink adds servers and starts downloads
+	[HubAuthorize]
 	public class ExternalHub : Microsoft.AspNet.SignalR.Hub
 	{
 		static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
