@@ -1,8 +1,8 @@
 services:
   xg:
     build: .
-    image: xdcc-grabscher:3.3.3.2
-    container_name: xdcc-grabscher
+    image: xdccgetarr
+    container_name: xdccgetarr
     restart: unless-stopped
     ports:
       - "5556:5556"

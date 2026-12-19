@@ -1,27 +1,24 @@
 name: Publish image
 
-# Builds this fork's mono-2026, merged with upstream's latest release, for
-# amd64 and arm64, and publishes it as ghcr.io/bateman/xdcc-grabscher:latest
-# and :<upstream version>-<fork commit>. Runs on every push to mono-2026 and
-# once a day, to pick up a new upstream release; a version already published
-# is not built again. Pull requests build the image without publishing it.
-#
-# The upstream release is merged here, in the runner, and not pushed: a push
-# made with this workflow's token may not change workflow files, and upstream
-# releases can. If the merge conflicts the run fails (GitHub sends an email):
-# then merge the release into mono-2026 by hand.
+# Builds mono-2026 for amd64 and arm64 and publishes it as
+# ghcr.io/bateman/xdccgetarr:latest and :<version>-<commit>, and for now under
+# the old name ghcr.io/bateman/xdcc-grabscher too. Runs on every push to
+# mono-2026; a version already published is not built again. Pull requests
+# build the image without publishing it. Since the hard fork (2026-12-19) no
+# upstream release is merged: CaptainEpix's last one, v3.3.3.2-mono2026, is
+# part of mono-2026.
 
 on:
   push:
     branches: [mono-2026]
   pull_request:
-  schedule:
-    - cron: '41 4 * * *'
   workflow_dispatch:
 
 env:
-  UPSTREAM: CaptainEpix/xdcc-grabscher
-  IMAGE: ghcr.io/bateman/xdcc-grabscher
+  VERSION: 3.3.3.2
+  IMAGE: ghcr.io/bateman/xdccgetarr
+  # the name before the rename, published until the NAS pulls the new one
+  OLD_IMAGE: ghcr.io/bateman/xdcc-grabscher
 
 jobs:
   publish:
@@ -29,43 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      actions: write
       contents: read
       packages: write
     steps:
-      # GitHub disables the scheduled workflows of a public repository after
-      # 60 days without activity. Re-enabling the workflow through the API
-      # starts that count again (the method of gautamkrishnar/keepalive-workflow v2).
-      - name: Keep the schedule alive
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/enable"
-
       - name: Check out
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
-      - name: Merge upstream's latest release
+      - name: Version
         id: src
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)"
-          # the tag ends up in an image tag: only the characters Docker allows
-          if ! printf '%s' "$tag" | grep -Eq '^v[0-9A-Za-z._-]{1,100}$'; then
-            echo "::error::Unexpected latest release tag '$tag'"
-            exit 1
-          fi
-          git fetch --no-tags "https://github.com/$UPSTREAM.git" "+refs/tags/$tag:refs/tags/$tag"
-          fork="$(git rev-parse --short=7 HEAD)"
-          # the fork commit, which exists on GitHub; the merge exists only here
-          revision="$(git rev-parse HEAD)"
-          git -c user.name=ci -c user.email=ci@localhost merge --no-edit "$tag"
           {
-            echo "version=${tag#v}-$fork"
-            echo "revision=$revision"
+            echo "version=$VERSION-$(git rev-parse --short=7 HEAD)"
+            echo "revision=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
@@ -97,8 +69,6 @@ jobs:
         if: github.event_name == 'pull_request' || steps.check.outputs.build == 'true'
         uses: docker/build-push-action@v6
         with:
-          # the checked-out directory, merged with upstream: without it the
-          # action builds from git and leaves the merge out
           context: .
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
@@ -109,8 +79,12 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ steps.src.outputs.version }}
             ${{ env.IMAGE }}:latest
+            ${{ env.OLD_IMAGE }}:${{ steps.src.outputs.version }}
+            ${{ env.OLD_IMAGE }}:latest
           labels: |
-            org.opencontainers.image.source=https://github.com/bateman/xdcc-grabscher
+            org.opencontainers.image.title=XDCCGetarr
+            org.opencontainers.image.source=https://github.com/bateman/xdccgetarr
+            org.opencontainers.image.licenses=GPL-3.0-or-later
             org.opencontainers.image.version=${{ steps.src.outputs.version }}
             org.opencontainers.image.revision=${{ steps.src.outputs.revision }}
           cache-from: type=gha
