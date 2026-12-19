@@ -1,0 +1,45 @@
+{
+  "name": "xdccgetarr-ui",
+  "private": true,
+  "version": "0.0.0",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "mock": "node mock/server.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.104.1",
+    "classnames": "2.5.1",
+    "lodash": "4.18.1",
+    "lucide-react": "1.55.0",
+    "normalize.css": "8.0.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "7.18.4"
+  },
+  "devDependencies": {
+    "@csstools/postcss-global-data": "4.0.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/lodash": "4.17.26",
+    "@types/node": "24.19.2",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "6.1.2",
+    "autoprefixer": "10.6.1",
+    "jsdom": "31.0.1",
+    "playwright": "1.65.2",
+    "postcss": "8.5.29",
+    "postcss-custom-media": "12.0.3",
+    "postcss-mixins": "9.0.4",
+    "postcss-nested": "6.2.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.4",
+    "vite-css-modules": "1.16.0",
+    "vitest": "5.1.2"
+  }
+}

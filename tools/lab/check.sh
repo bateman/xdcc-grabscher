@@ -55,6 +55,22 @@ for hub in confighub externalhub packethub; do
 	[[ $code == 200 ]] || { echo "FAIL: $hub refuses the login cookie (HTTP $code)"; exit 1; }
 done
 echo "ok   no hub connects without login, all with it"
+
+# The new web interface (UiModule): its files from the ui folder next to XG,
+# its index.html for every other /v2 path (the pages of the single-page app),
+# and nothing outside that folder.
+mkdir -p "$XG/ui/assets"
+printf '<!doctype html><title>lab-ui</title>' >"$XG/ui/index.html"
+printf 'console.log("lab-asset")' >"$XG/ui/assets/lab.js"
+printf 'lab-outside' >"$XG/lab-outside.txt"
+for path in /v2 /v2/ /v2/networks /v2/settings/general; do
+	[[ $(curl -sS "$U$path") == *lab-ui* ]] || { echo "FAIL: $path does not answer with the UI's index.html"; exit 1; }
+done
+[[ $(curl -sS "$U/v2/assets/lab.js") == *lab-asset* ]] || { echo "FAIL: /v2/assets/lab.js is not served"; exit 1; }
+for path in /v2/../lab-outside.txt /v2/..%2flab-outside.txt /v2/%2e%2e/lab-outside.txt /v2/assets/../../lab-outside.txt; do
+	[[ $(curl -sS --path-as-is "$U$path") != *lab-outside* ]] || { echo "FAIL: $path reads a file outside ui/"; exit 1; }
+done
+echo "ok   /v2 serves the new UI's files and its index.html for every page, nothing outside ui/"
 # A connection that names no hub is not asked for the login by SignalR; its
 # hub calls must be refused all the same. With the login, a call works.
 python3 - "$U" "$cookie" <<'PY'

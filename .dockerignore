@@ -4,3 +4,6 @@
 nuget.exe
 *.user
 *.suo
+ui/node_modules
+ui/dist
+ui/screenshots

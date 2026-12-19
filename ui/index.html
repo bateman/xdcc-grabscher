@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="XDCCGetarr" />
+    <meta name="theme-color" content="#3a3f51" />
+    <title>XDCCGetarr</title>
+    <script>
+      // Sonarr's themes: dark when the system asks for it
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    </script>
+    <style>
+      html { background-color: var(--pageBackground); }
+      .root { overflow: hidden; height: 100%; }
+      @media only screen and (max-width: 768px) {
+        .root { display: flex; flex-direction: column; overflow: clip; min-height: 100%; height: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="portal-root"></div>
+    <div id="root" class="root"></div>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

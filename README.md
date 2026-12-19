@@ -7,9 +7,13 @@
 
 It still reports itself as **XG 3.3.3.2**.
 
-**License:** GNU General Public License, version 3 or later ([LICENSE](LICENSE)). XG's files are licensed "version 2 or any later version", which allows it. The bundled third-party libraries (`packages/`, `XG.Plugin.Webserver/Resources/js/libs/`, `Resources/css/`) keep their own licenses.
+**License:** GNU General Public License, version 3 or later ([LICENSE](LICENSE)). XG's files are licensed "version 2 or any later version", which allows it. The bundled third-party libraries (`packages/`, `XG.Plugin.Webserver/Resources/js/libs/`, `Resources/css/`) keep their own licenses. The new web interface (`ui/`) includes code from Sonarr, also GPL-3.0-or-later ([ui/README.md](ui/README.md)).
 
 ## What's changed
+
+### XDCCGetarr (in progress)
+
+- A **new web interface** under `/v2/`, built on Sonarr's components and styles (React, Vite; source and its notice in [ui/](ui/README.md)). It grows page by page, and the old interface at `/` stays until the new one does everything it does. Today: login, Networks, System status
 
 ### 3.3.3.2
 

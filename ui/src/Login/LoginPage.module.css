@@ -1,0 +1,42 @@
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.panel {
+  width: 340px;
+  padding: 32px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--paperCard);
+}
+
+.brand {
+  margin-bottom: 24px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 20px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--inkSoft);
+}
+
+.input {
+  composes: input from 'Components/Form/Input.module.css';
+
+  margin-bottom: 16px;
+}
+
+.error {
+  margin-bottom: 16px;
+  color: var(--dangerColor);
+}
+
+.submit {
+  width: 100%;
+}

@@ -21,6 +21,23 @@ RUN mono /tmp/nuget.exe restore XG.sln \
       XG.Application/bin/Build.Mono/Nowin.dll
 
 
+# Build the new web interface (ui/, served by XG under /v2). Its output is
+# plain HTML, CSS and JavaScript, so this stage too runs on the builder's
+# platform. npm ci installs exactly ui/package-lock.json, without the
+# packages' install scripts (ui/.npmrc).
+FROM --platform=$BUILDPLATFORM node:26.15.1-bookworm-slim AS ui
+
+WORKDIR /ui
+
+COPY ui/package.json ui/package-lock.json ui/.npmrc ./
+
+RUN npm ci --no-audit --no-fund
+
+COPY ui/ ./
+
+RUN npm run build
+
+
 # Obtain Debian's Mono-compatible db4o build.
 #
 # The NuGet db4o binary calls the Windows-only FlushFileBuffers API
@@ -42,6 +59,8 @@ FROM mono:6.12
 WORKDIR /app
 
 COPY --from=build /src/XG.Application/bin/Build.Mono/ /app/
+
+COPY --from=ui /ui/dist/ /app/ui/
 
 # Replace the NuGet db4o DLL with the Mono-compatible Debian build.
 COPY --from=db4o /Db4objects.Db4o.dll /app/Db4objects.Db4o.dll

@@ -1,0 +1,59 @@
+// A stand-in for XG to look at the UI without IRC: serves dist/ under /v2/
+// and a fake /api/v1 (password "test"). For CI screenshots and `npm run mock`.
+// Never deployed: the image serves dist/ from XG itself.
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { fixtures } from './fixtures.mjs';
+
+const dist = path.resolve(import.meta.dirname, '../dist');
+const port = Number(process.env.PORT ?? 5558);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+
+function json(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(body === undefined ? undefined : JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (chunk) => (data += chunk));
+    req.on('end', () => resolve(data ? JSON.parse(data) : undefined));
+  });
+}
+
+async function api(req, res, route) {
+  const loggedIn = /(?:^|; )mock=1(?:;|$)/.test(req.headers.cookie ?? '');
+  if (route === '/auth') return json(res, 200, { loggedIn });
+  if (route === '/login') {
+    const body = await readBody(req);
+    if (body?.password !== 'test') return json(res, 401, { message: 'wrong password' });
+    res.setHeader('Set-Cookie', 'mock=1; Path=/; HttpOnly; SameSite=Strict');
+    return json(res, 204);
+  }
+  if (!loggedIn) return json(res, 401, { message: 'not logged in' });
+  if (req.method !== 'GET' && !req.headers['x-requested-with']) return json(res, 403, { message: 'missing X-Requested-With' });
+  if (route === '/logout') {
+    res.setHeader('Set-Cookie', 'mock=; Path=/; Max-Age=0');
+    return json(res, 204);
+  }
+  const found = fixtures(req.method, route, await readBody(req));
+  return found === undefined ? json(res, 404, { message: 'not found' }) : json(res, 200, found);
+}
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/v1')) {
+    api(req, res, url.pathname.slice(7) + url.search).catch((e) => json(res, 500, { message: String(e) }));
+    return;
+  }
+  if (!url.pathname.startsWith('/v2/')) {
+    res.writeHead(302, { Location: '/v2/' });
+    return res.end();
+  }
+  const file = path.join(dist, path.normalize(url.pathname.slice(4)));
+  const target = file.startsWith(dist + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(dist, 'index.html');
+  res.writeHead(200, { 'Content-Type': types[path.extname(target)] ?? 'application/octet-stream' });
+  fs.createReadStream(target).pipe(res);
+}).listen(port, () => console.log(`mock XG on http://localhost:${port}/v2/`));

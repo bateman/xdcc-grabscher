@@ -1,0 +1,47 @@
+// Based on Sonarr's Components/Page/Header/PageHeader.tsx (GPL-3.0-or-later),
+// modified for XDCCGetarr on 2026-12-19: no search box, no tools menu, a logout button.
+import React from 'react';
+import { useLogout } from 'Api/hooks';
+import IconButton from 'Components/Link/IconButton';
+import Link from 'Components/Link/Link';
+import { icons } from 'Helpers/Props';
+import styles from './PageHeader.module.css';
+
+interface PageHeaderProps {
+  onSidebarToggle: () => void;
+}
+
+function PageHeader({ onSidebarToggle }: PageHeaderProps) {
+  const logout = useLogout();
+
+  return (
+    <div className={styles.header}>
+      <div className={styles.logoContainer}>
+        <Link className={styles.logoLink} to="/" aria-label="Home">
+          <span className={styles.brandName}>XDCCGetarr</span>
+        </Link>
+      </div>
+
+      <div className={styles.sidebarToggleContainer}>
+        <IconButton
+          id="sidebar-toggle-button"
+          className={styles.sidebarToggle}
+          name={icons.NAVBAR_COLLAPSE}
+          aria-label="Menu"
+          onPress={onSidebarToggle}
+        />
+      </div>
+
+      <div className={styles.right}>
+        <IconButton
+          name={icons.LOGOUT}
+          aria-label="Log out"
+          title="Log out"
+          onPress={() => logout.mutate()}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default PageHeader;
