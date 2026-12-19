@@ -294,7 +294,7 @@
   --pageHeaderBrandColor: oklch(97% 0.010 283);
   --pageHeaderBorderColor: oklch(34% 0.110 283);
   --pageHeaderColor: oklch(97% 0.010 283);
-  --pageHeaderMutedColor: oklch(97% 0.005 228 / 0.85);
+  --pageHeaderMutedColor: oklch(97% 0.010 283 / 0.85);
   --pageHeaderHoverBackgroundColor: oklch(100% 0 0 / 0.12);
   --pageHeaderDonateColor: oklch(97% 0.010 283);
   --pageHeaderSearchBorderColor: transparent;
