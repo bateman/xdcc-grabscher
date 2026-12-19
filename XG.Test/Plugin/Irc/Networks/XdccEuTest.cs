@@ -61,6 +61,13 @@ namespace XG.Test.Plugin.Irc.Networks
 			Assert.AreEqual("Show & Tell.1x01.mkv", rows[2].Name);
 			Assert.AreEqual(850L * 1024, rows[2].Size);
 
+			// a line break in a cell stays out of the log line that names hosts and bots
+			var forged = XdccEuPage.Parse(@"<tr><td>Net</td><td>#c<br/><a data-s=""irc.x.net&#10;ERROR forged"" data-c=""#c""></a></td><td>Bot&#13;&#10;ERROR&#9;forged&#27;</td><td>#1</td><td>0x</td><td>1M</td><td>a&#10;b.mkv</td></tr>", out truncated);
+			Assert.AreEqual(1, forged.Count);
+			Assert.AreEqual("irc.x.net ERROR forged", forged[0].Host);
+			Assert.AreEqual("Bot ERROR forged", forged[0].Bot);
+			Assert.AreEqual("a b.mkv", forged[0].Name);
+
 			XdccEuPage.Parse("<p>I found more than 1000 results for your search term, but there is no point to show them all.</p>" + Page, out truncated);
 			Assert.IsTrue(truncated);
 			CollectionAssert.IsEmpty(XdccEuPage.Parse("<html><body>I found 0 results</body></html>", out truncated));

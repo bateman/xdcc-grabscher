@@ -59,6 +59,7 @@ namespace XG.Plugin.Irc.Networks
 		static readonly Regex ChannelName = new Regex("\\sdata-c=\"([^\"]*)\"", RegexOptions.IgnoreCase, MatchTimeout);
 		static readonly Regex SizeText = new Regex("^(\\d+(?:\\.\\d+)?)\\s*([KMGT]?)i?B?$", RegexOptions.IgnoreCase, MatchTimeout);
 		static readonly Regex Truncated = new Regex("more than \\d+ results", RegexOptions.IgnoreCase, MatchTimeout);
+		static readonly Regex Blank = new Regex("[\\s\\p{C}]+", RegexOptions.None, MatchTimeout);
 
 		/// <summary>
 		/// The rows of the page; aTruncated is true when xdcc.eu found more than it shows.
@@ -115,13 +116,20 @@ namespace XG.Plugin.Irc.Networks
 		static string Attribute(Regex aAttribute, string aHtml)
 		{
 			var match = aAttribute.Match(aHtml);
-			string value = match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value).Trim() : "";
+			string value = match.Success ? OneLine(WebUtility.HtmlDecode(match.Groups[1].Value)) : "";
 			return value.Length > 0 ? value : null;
 		}
 
 		static string Text(string aHtml)
 		{
-			return WebUtility.HtmlDecode(Tag.Replace(aHtml, "")).Trim();
+			return OneLine(WebUtility.HtmlDecode(Tag.Replace(aHtml, "")));
+		}
+
+		// a browser shows a line break or a tab in a cell as one space; and the log, where hosts
+		// and bots of the page are written, must not get a line of the page's own
+		static string OneLine(string aText)
+		{
+			return Blank.Replace(aText, " ").Trim();
 		}
 	}
 
