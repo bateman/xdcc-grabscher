@@ -44,7 +44,7 @@ const releaseColumns: Column[] = [
   { name: 'actions', label: '', isVisible: true },
 ];
 
-export function lastSeen(iso?: string) {
+export function lastSeen(iso?: string | null) {
   return iso ? new Date(iso).toLocaleString() : '';
 }
 

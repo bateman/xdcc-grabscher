@@ -1,7 +1,7 @@
 // Fake answers of /api/v1 for the mock server (made-up hosts, bots and files)
 const servers = [
   { guid: 's1', name: 'irc.example-files.org', port: 6667, enabled: true, connected: true, channelCount: 6 },
-  { guid: 's2', name: 'irc.example-net.it', port: 6667, enabled: true, connected: false, errorCode: 'ConnectionRefused', channelCount: 2 },
+  { guid: 's2', name: 'irc.example-net.it', port: 6667, enabled: true, connected: false, errorCode: 'connectionRefused', channelCount: 2 },
   { guid: 's3', name: 'irc.example-old.net', port: 6697, enabled: false, connected: false, channelCount: 0 },
 ];
 
@@ -23,12 +23,12 @@ const packets = Array.from({ length: 63 }, (_, i) => ({
 const files = [
   {
     guid: 'f1', name: 'Example.Movie.2002.iTALiAN.1080p.WEB-DL.x264-EX.mkv', size: 1_574_000_000, currentSize: 612_000_000,
-    speed: 2_400_000, timeMissing: 400, packetGuid: 'p2', botName: 'EX|Film|03', state: 'Downloading',
+    speed: 2_400_000, timeMissing: 400, packetGuid: 'p2', botName: 'EX|Film|03', state: 'downloading',
     arrJob: { nzoId: 'xg_1', category: 'radarr', client: 'Radarr' },
   },
   {
     guid: 'f2', name: 'Example.Show.1x05.ITA.WEBRip.x264-EX.mkv', size: 420_000_000, currentSize: 0,
-    speed: 0, timeMissing: 0, botName: 'EX|Serie|01', state: 'Waiting',
+    speed: 0, timeMissing: 0, botName: 'EX|Serie|01', state: 'incomplete',
   },
 ];
 

@@ -80,8 +80,8 @@ describe('serverStatus', () => {
     expect(serverStatus({ ...server, enabled: false, connected: false }).title).toBe('Disabled');
     expect(serverStatus({ ...server, enabled: true, connected: true }).title).toBe('Connected');
     expect(
-      serverStatus({ ...server, enabled: true, connected: false, errorCode: 'ConnectionRefused' }).title
-    ).toBe('Not connected: ConnectionRefused');
+      serverStatus({ ...server, enabled: true, connected: false, errorCode: 'connectionRefused' }).title
+    ).toBe('Not connected: connectionRefused');
   });
 });
 

@@ -84,7 +84,7 @@ describe('QueuePage', () => {
       method === 'GET' && path === '/files'
         ? [{
             guid: 'f1', name: 'Example.2026.mkv', size: 1000, currentSize: 250, speed: 2048, timeMissing: 90,
-            botName: 'EX|Film|01', state: 'Downloading', arrJob: { nzoId: 'x', category: 'radarr' },
+            botName: 'EX|Film|01', state: 'downloading', arrJob: { nzoId: 'x', category: 'radarr' },
           }]
         : undefined
     );
