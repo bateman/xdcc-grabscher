@@ -24,7 +24,12 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: () => api<void>('POST', '/logout'),
-    onSuccess: () => queryClient.clear(),
+    onSuccess: () => {
+      queryClient.setQueryData(['auth'], { loggedIn: false });
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== 'auth',
+      });
+    },
   });
 }
 

@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import React from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ApiError } from 'Api/client';
@@ -14,7 +19,17 @@ import StatusPage from 'System/StatusPage';
 export const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function createQueryClient() {
+  // A 401 from any read or change means the cookie expired: back to the login
+  // page (a wrong password is a 401 too, on the login page already)
+  const onError = (error: Error) => {
+    if (error instanceof ApiError && error.status === 401) {
+      queryClient.setQueryData(['auth'], { loggedIn: false });
+    }
+  };
+
   const queryClient: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: {
         retry: (count, error) =>
@@ -22,15 +37,6 @@ export function createQueryClient() {
         refetchOnWindowFocus: false,
       },
     },
-  });
-
-  // A 401 anywhere means the cookie expired: back to the login page
-  queryClient.getQueryCache().subscribe((event) => {
-    const error = event.query.state.error;
-
-    if (error instanceof ApiError && error.status === 401 && event.query.queryKey[0] !== 'auth') {
-      queryClient.setQueryData(['auth'], { loggedIn: false });
-    }
   });
 
   return queryClient;

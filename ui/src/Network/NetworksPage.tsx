@@ -1,6 +1,7 @@
 import React from 'react';
 import { useServers, useSetServerEnabled } from 'Api/hooks';
 import { Server } from 'Api/types';
+import Alert from 'Components/Alert';
 import Icon, { IconKind, IconName } from 'Components/Icon';
 import IconButton from 'Components/Link/IconButton';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
@@ -43,8 +44,13 @@ export function serverStatus(server: Server): {
   };
 }
 
-function ServerRow({ server }: { server: Server }) {
-  const setEnabled = useSetServerEnabled();
+interface ServerRowProps {
+  server: Server;
+  isSaving: boolean;
+  onToggle: (server: Server) => void;
+}
+
+function ServerRow({ server, isSaving, onToggle }: ServerRowProps) {
   const status = serverStatus(server);
 
   return (
@@ -63,10 +69,8 @@ function ServerRow({ server }: { server: Server }) {
               ? 'Enabled: click to disable'
               : 'Disabled: click to enable'
           }
-          isDisabled={setEnabled.isPending}
-          onPress={() =>
-            setEnabled.mutate({ guid: server.guid, enabled: !server.enabled })
-          }
+          isDisabled={isSaving}
+          onPress={() => onToggle(server)}
         />
       </TableRowCell>
     </TableRow>
@@ -75,17 +79,35 @@ function ServerRow({ server }: { server: Server }) {
 
 function NetworksPage() {
   const { data, isLoading, error } = useServers();
+  const setEnabled = useSetServerEnabled();
+
+  const handleToggle = (server: Server) =>
+    setEnabled.mutate({ guid: server.guid, enabled: !server.enabled });
 
   return (
     <PageContent title="Networks">
       <PageContentBody>
         {isLoading ? <LoadingIndicator /> : null}
-        {error ? <div>Could not load the servers: {error.message}</div> : null}
+        {error ? (
+          <Alert kind={kinds.DANGER}>
+            Could not load the servers: {error.message}
+          </Alert>
+        ) : null}
+        {setEnabled.error ? (
+          <Alert kind={kinds.DANGER}>
+            Could not change the server: {setEnabled.error.message}
+          </Alert>
+        ) : null}
         {data ? (
           <Table columns={columns}>
             <TableBody>
               {data.map((server) => (
-                <ServerRow key={server.guid} server={server} />
+                <ServerRow
+                  key={server.guid}
+                  server={server}
+                  isSaving={setEnabled.isPending}
+                  onToggle={handleToggle}
+                />
               ))}
             </TableBody>
           </Table>

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -82,5 +82,48 @@ describe('serverStatus', () => {
     expect(
       serverStatus({ ...server, enabled: true, connected: false, errorCode: 'ConnectionRefused' }).title
     ).toBe('Not connected: ConnectionRefused');
+  });
+});
+
+describe('changes', () => {
+  it('shows why a change failed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = url.replace('/api/v1', '');
+        if (path === '/auth') return new Response(JSON.stringify({ loggedIn: true }), { status: 200 });
+        if (path === '/servers') {
+          return new Response(
+            JSON.stringify([{ guid: 'a', name: 'irc.example.org', port: 6667, enabled: true, connected: true, channelCount: 1 }]),
+            { status: 200 }
+          );
+        }
+        if (init?.method === 'PUT') return new Response(JSON.stringify({ message: 'server busy' }), { status: 400 });
+        return new Response('{}', { status: 404 });
+      })
+    );
+    renderAt('/networks');
+    fireEvent.click(await screen.findByTitle('Enabled: click to disable'));
+    expect(await screen.findByText(/Could not change the server: server busy/)).toBeTruthy();
+  });
+
+  it('goes back to the login page when a change finds the cookie expired', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = url.replace('/api/v1', '');
+        if (path === '/auth') return new Response(JSON.stringify({ loggedIn: true }), { status: 200 });
+        if (path === '/servers' && init?.method !== 'PUT') {
+          return new Response(
+            JSON.stringify([{ guid: 'a', name: 'irc.example.org', port: 6667, enabled: true, connected: true, channelCount: 1 }]),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ message: 'not logged in' }), { status: 401 });
+      })
+    );
+    renderAt('/networks');
+    fireEvent.click(await screen.findByTitle('Enabled: click to disable'));
+    expect(await screen.findByLabelText('Password')).toBeTruthy();
   });
 });

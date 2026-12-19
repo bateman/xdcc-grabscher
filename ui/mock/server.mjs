@@ -53,7 +53,7 @@ http.createServer((req, res) => {
     return res.end();
   }
   const file = path.join(dist, path.normalize(url.pathname.slice(4)));
-  const target = file.startsWith(dist) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(dist, 'index.html');
+  const target = file.startsWith(dist + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(dist, 'index.html');
   res.writeHead(200, { 'Content-Type': types[path.extname(target)] ?? 'application/octet-stream' });
   fs.createReadStream(target).pipe(res);
 }).listen(port, () => console.log(`mock XG on http://localhost:${port}/v2/`));
