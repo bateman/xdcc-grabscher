@@ -22,6 +22,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using XG.Business.Helper;
 
 namespace XG.Plugin.Webserver.Compat.Newznab
 {
@@ -102,7 +103,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 					}
 					else
 					{
-						request.Required.AddRange(Search.Packets.AnalyzeName(word));
+						request.AddWord(word);
 						request.Title.Add(word);
 					}
 				}
@@ -153,6 +154,24 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 				default:
 					return aFunction;
 			}
+		}
+
+		/// <summary>
+		/// A word every result must have. One that may join an elided article to its word
+		/// ("lesorcista", as Radarr writes L'esorcista) also matches the split form of the
+		/// release names ("L.Esorcista").
+		/// </summary>
+		void AddWord(string aWord)
+		{
+			string[] joined = Search.Packets.AnalyzeName(aWord);
+			string rest = Elision.Strip(aWord);
+			string[] split = rest != null ? Search.Packets.AnalyzeName(rest) : new string[0];
+			if (joined.Length == 1 && split.Length == 1 && joined[0] != split[0])
+			{
+				AnyOf.Add(new[] { joined[0], split[0] });
+				return;
+			}
+			Required.AddRange(joined);
 		}
 
 		void AddEpisodeTerms(string aSeason, string aEpisode)
