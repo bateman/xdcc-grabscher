@@ -487,15 +487,14 @@ namespace XG.Plugin.Webserver.Search
 		static BooleanQuery BuildQuery(string aTerm, Int64 aSize, bool aShowOfflineBots)
 		{
 			var query = new BooleanQuery();
-			foreach (string str in aTerm.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+			// the words go through the analyzer of the names, as in NewznabRequest.Parse:
+			// Some.Show, "Show:", Pokémon and [Group] match what was indexed; a - in front leaves a word out
+			foreach (string word in aTerm.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
 			{
-				if (str.StartsWith("-", StringComparison.CurrentCulture))
+				bool exclude = word.Length > 1 && word.StartsWith("-", StringComparison.Ordinal);
+				foreach (string token in AnalyzeName(exclude ? word.Substring(1) : word))
 				{
-					query.Add(new TermQuery(new Term("Name", str.Substring(1))), Occur.MUST_NOT);
-				}
-				else
-				{
-					query.Add(new TermQuery(new Term("Name", str)), Occur.MUST);
+					query.Add(new TermQuery(new Term("Name", token)), exclude ? Occur.MUST_NOT : Occur.MUST);
 				}
 			}
 			query.Add(new TermRangeQuery("Size", aSize.ToString(SIZE_STRING), null, false, true), Occur.MUST);

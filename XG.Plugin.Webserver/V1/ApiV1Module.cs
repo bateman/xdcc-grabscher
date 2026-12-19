@@ -24,7 +24,6 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using log4net;
 using Nancy;
@@ -50,7 +49,6 @@ namespace XG.Plugin.Webserver.V1
 
 		public const string BasePath = "/api/v1";
 		const int MaxBodyBytes = 64 * 1024;
-		static readonly TimeSpan FailedLoginDelay = TimeSpan.FromSeconds(1);
 
 		static readonly string[] SortKeys = { "name", "id", "size", "lastUpdated", "lastMentioned" };
 
@@ -143,7 +141,7 @@ namespace XG.Plugin.Webserver.V1
 			if (!Auth.FixedTimeEquals(hash, WebHelper.PasswortHash))
 			{
 				Log.Warn("Login() wrong password from " + Request.UserHostAddress);
-				await Task.Delay(FailedLoginDelay);
+				await Task.Delay(Auth.FailedLoginDelay);
 				return Error(HttpStatusCode.Unauthorized, "Wrong password");
 			}
 
@@ -432,12 +430,9 @@ namespace XG.Plugin.Webserver.V1
 			{
 				return Error(HttpStatusCode.BadRequest, "term must not contain control characters");
 			}
-			// packet names are indexed with . _ - as spaces and without apostrophes, so is the term;
-			// a - that starts a word still leaves it out
-			string term = Regex.Replace(Param(query, "term") ?? "", @"(?<=\w)[._-](?=\w)", " ").Replace("'", "").Replace("\u2019", "");
 			// the search of the old web interface; its sort fields are the PascalCase ones
 			string field = char.ToUpperInvariant(sortKey[0]) + sortKey.Substring(1);
-			var results = PacketIndex.GetResults(new XG.Model.Domain.Search { Name = term, Size = size }, offline, (page - 1) * pageSize, pageSize, field, descending);
+			var results = PacketIndex.GetResults(new XG.Model.Domain.Search { Name = Param(query, "term") ?? "", Size = size }, offline, (page - 1) * pageSize, pageSize, field, descending);
 			var records = (from packets in results.Packets.Values from packet in packets where packet != null select Map.Packet(packet)).ToList();
 			return Ok(new PagedResult<PacketResource>
 			{

@@ -47,6 +47,11 @@ namespace XG.Plugin.Webserver.V1
 		public const int CookieMaxAgeSeconds = 1814400;
 
 		/// <summary>
+		/// How long a wrong password waits for its answer, at both logins: guessing gets slow.
+		/// </summary>
+		public static readonly TimeSpan FailedLoginDelay = TimeSpan.FromSeconds(1);
+
+		/// <summary>
 		/// What a request to the path below /api/v1 may do.
 		/// </summary>
 		/// <param name="aMethod">the HTTP method</param>
@@ -70,8 +75,8 @@ namespace XG.Plugin.Webserver.V1
 				return Access.NotLoggedIn;
 			}
 			// a page of another site can not send this header without CORS, which XG does not allow. Reads
-			// need it too: some start work (the release search asks IRC bots and xdcc.eu), and the old web
-			// interface sets the same cookie without SameSite, which a browser may send along from another site
+			// need it too: some start work (the release search asks IRC bots and xdcc.eu), and SameSite=Strict
+			// counts every app below the same domain as the same site
 			if (string.IsNullOrWhiteSpace(aRequestedWith))
 			{
 				return Access.NoCsrfHeader;

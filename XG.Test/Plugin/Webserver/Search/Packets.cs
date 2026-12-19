@@ -156,6 +156,15 @@ namespace XG.Test.Plugin.Webserver.Search
 		}
 
 		[Test]
+		public void SearchLikeTheNamesAreIndexedTest()
+		{
+			// dots and a colon as in a pasted title, an accent the index folds away
+			Assert.AreEqual(2, GetResults("Under.the.Dome: S01E04", 0, true, 0, 4).Total);
+			Assert.AreEqual(8, GetResults("Ünder", 0, true, 0, 4).Total);
+			Assert.AreEqual(1, GetResults("dome -Únder", 0, true, 0, 4).Total);
+		}
+
+		[Test]
 		public void SearchByGroupTest()
 		{
 			var result = GetResults("under s01e**", 0, true, 0, 4);

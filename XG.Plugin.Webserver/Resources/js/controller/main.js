@@ -110,7 +110,6 @@ define(['./module'], function (ng) {
                                                 console.warn("SignalR disconnected; reconnecting automatically.");
                                                 scheduleSignalRReconnect();
                                         });
-					ipCookie('xg.password', password, { expires: 21, path: '/' });
 				});
 			}
 
