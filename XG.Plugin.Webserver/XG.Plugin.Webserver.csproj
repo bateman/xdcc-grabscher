@@ -229,6 +229,14 @@
     <Compile Include="Nancy\Compat\NewznabModule.cs" />
     <Compile Include="Nancy\Compat\SabnzbdModule.cs" />
     <Compile Include="RemoteSettings.cs" />
+    <Compile Include="V1\ApiV1Module.cs" />
+    <Compile Include="V1\Auth.cs" />
+    <Compile Include="V1\Config.cs" />
+    <Compile Include="V1\Json.cs" />
+    <Compile Include="V1\MessagesHub.cs" />
+    <Compile Include="V1\Paging.cs" />
+    <Compile Include="V1\Resources.cs" />
+    <Compile Include="V1\Throttle.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\js\config\index.js" />

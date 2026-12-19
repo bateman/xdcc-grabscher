@@ -114,6 +114,18 @@ namespace XG.Test.Plugin.Webserver.Search
 		}
 
 		[Test]
+		public void SortByNameTest()
+		{
+			// the packet names have more words than there are packets: Lucene can not sort by the tokenized Name
+			var result = XG.Plugin.Webserver.Search.Packets.GetResults(new XG.Model.Domain.Search { Name = "dome", Size = 0 }, true, 0, 3, "Name", false);
+			Assert.AreEqual(9, result.Total);
+			CollectionAssert.AreEqual(new[] { "Ander.the.Dome.s01e05.mkv", "Under.the.Dome.s01e01.mkv", "Under.the.Dome.s01e01.mkv" }, result.Packets.First().Value.Select(p => p.Name));
+
+			result = XG.Plugin.Webserver.Search.Packets.GetResults(new XG.Model.Domain.Search { Name = "dome", Size = 0 }, true, 0, 1, "Name", true);
+			Assert.AreEqual("Under.the.Dome.s01e04.mkv", result.Packets.First().Value.First().Name);
+		}
+
+		[Test]
 		public void SearchSingleStringTest()
 		{
 			var result = GetResults("under", 0, true, 0, 4);

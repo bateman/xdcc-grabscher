@@ -1,0 +1,143 @@
+//
+//  Auth.cs
+//  This file is part of XG - XDCC Grabscher
+//  http://www.larsformella.de/lang/en/portfolio/programme-software/xg
+//
+//  This program is free software; you can redistribute it and/or modify
+//  it under the terms of the GNU General Public License as published by
+//  the Free Software Foundation; either version 2 of the License, or
+//  (at your option) any later version.
+//
+//  This program is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//  GNU General Public License for more details.
+//
+//  You should have received a copy of the GNU General Public License
+//  along with this program; if not, write to the Free Software
+//  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
+//
+
+using System;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace XG.Plugin.Webserver.V1
+{
+	public enum Access
+	{
+		Allowed,
+		/// <summary>401: not logged in</summary>
+		NotLoggedIn,
+		/// <summary>403: a write without the X-Requested-With header</summary>
+		NoCsrfHeader
+	}
+
+	/// <summary>
+	/// The login of the web API v1. It uses the cookie of the old web interface, xg.password with the
+	/// salted password hash, so the hubs accept the new interface too. Without Nancy, to be testable.
+	/// </summary>
+	public static class Auth
+	{
+		public const string CookieName = "xg.password";
+
+		/// <summary>
+		/// 21 days, like the old web interface's cookie.
+		/// </summary>
+		public const int CookieMaxAgeSeconds = 1814400;
+
+		/// <summary>
+		/// What a request to the path below /api/v1 may do.
+		/// </summary>
+		/// <param name="aMethod">the HTTP method</param>
+		/// <param name="aPath">the path below /api/v1, like /servers</param>
+		/// <param name="aCookie">the value of the xg.password cookie, null without one</param>
+		/// <param name="aPasswordHash">the salted hash of the web password</param>
+		/// <param name="aRequestedWith">the X-Requested-With header, null without one</param>
+		public static Access Decide(string aMethod, string aPath, string aCookie, string aPasswordHash, string aRequestedWith)
+		{
+			string method = (aMethod ?? "").ToUpperInvariant();
+			string path = (aPath ?? "").TrimEnd('/').ToLowerInvariant();
+			bool write = method != "GET" && method != "HEAD" && method != "OPTIONS";
+
+			// the login is the only write a page of another site may cause: it can only log in with the right password
+			if ((method == "POST" && path == "/login") || (method == "GET" && path == "/auth"))
+			{
+				return Access.Allowed;
+			}
+			// the logout only clears the cookie, also an outdated one, e.g. after XG restarted with a new salt
+			bool logout = method == "POST" && path == "/logout";
+			if (!logout && !IsLoggedIn(aCookie, aPasswordHash))
+			{
+				return Access.NotLoggedIn;
+			}
+			// a page of another site can not send this header without CORS, which XG does not allow
+			if (write && string.IsNullOrWhiteSpace(aRequestedWith))
+			{
+				return Access.NoCsrfHeader;
+			}
+			return Access.Allowed;
+		}
+
+		public static bool IsLoggedIn(string aCookie, string aPasswordHash)
+		{
+			return !string.IsNullOrEmpty(aCookie) && !string.IsNullOrEmpty(aPasswordHash) && FixedTimeEquals(aCookie, aPasswordHash);
+		}
+
+		/// <summary>
+		/// The hash the old web interface computes in the browser: SHA-256 of salt + password + salt, lower case hex.
+		/// </summary>
+		public static string HashPassword(string aSalt, string aPassword)
+		{
+			using (var sha256 = SHA256.Create())
+			{
+				var bytes = sha256.ComputeHash(Encoding.UTF8.GetBytes((aSalt ?? "") + (aPassword ?? "") + (aSalt ?? "")));
+				return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+			}
+		}
+
+		/// <summary>
+		/// Compares in a time that does not depend on where the strings differ.
+		/// </summary>
+		public static bool FixedTimeEquals(string aLeft, string aRight)
+		{
+			if (aLeft == null || aRight == null)
+			{
+				return false;
+			}
+			var left = Encoding.UTF8.GetBytes(aLeft);
+			var right = Encoding.UTF8.GetBytes(aRight);
+			// the length of a hash is no secret
+			if (left.Length != right.Length)
+			{
+				return false;
+			}
+			int difference = 0;
+			for (int a = 0; a < left.Length; a++)
+			{
+				difference |= left[a] ^ right[a];
+			}
+			return difference == 0;
+		}
+
+		/// <summary>
+		/// The Set-Cookie header of a login; Secure only behind a TLS proxy, plain HTTP would drop the cookie.
+		/// </summary>
+		public static string LoginCookie(string aPasswordHash, string aForwardedProto)
+		{
+			return CookieName + "=" + aPasswordHash + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + CookieMaxAgeSeconds + Secure(aForwardedProto);
+		}
+
+		public static string LogoutCookie(string aForwardedProto)
+		{
+			return CookieName + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT" + Secure(aForwardedProto);
+		}
+
+		static string Secure(string aForwardedProto)
+		{
+			// a proxy chain sends "https, http"; what the browser used is the first
+			string proto = (aForwardedProto ?? "").Split(',')[0].Trim();
+			return string.Equals(proto, "https", StringComparison.OrdinalIgnoreCase) ? "; Secure" : "";
+		}
+	}
+}

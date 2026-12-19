@@ -177,3 +177,27 @@ PY
 others="$(asked | grep -iv ' xdcc send ' || true)"
 [[ -z "$others" ]] || fail "XG sent the bots: $others"
 ok "no bot got a question"
+
+# the web API v1 of the new web interface: the loaded definition without a
+# password, and its release search is the one above, with the same cache
+cookie=$(curl -sS -o /dev/null -D - -H 'Content-Type: application/json' -d '{"password":"xgisgreat"}' "$U/api/v1/login" | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: *xg\.password=\([0-9a-f]*\);.*/\1/p')
+[[ -n "$cookie" ]] || fail "no v1 login cookie"
+python3 - "$(curl -sS -b "xg.password=$cookie" "$U/api/v1/networks")" <<'PY' || fail "v1 networks"
+import json, sys
+networks = json.loads(sys.argv[1])
+expected = {"id": "lab", "file": "lab.json", "name": "XG lab, searched on a fake xdcc.eu", "host": "127.0.0.1", "port": 16667,
+            "tls": False, "channels": ["#lab"], "xdccEu": True, "search": False, "hasNickServPassword": False}
+ok = networks == [expected]
+print(("ok   " if ok else "FAIL ") + "v1 networks: " + json.dumps(networks))
+sys.exit(0 if ok else 1)
+PY
+releases() {
+	curl -sS -m 90 -b "xg.password=$cookie" "$U/api/v1/release?$1" | python3 -c 'import json, sys; print(" ".join(r["title"] + " " + str(r["size"]) for r in json.load(sys.stdin)))'
+}
+asked_before=$(wc -l <"$STATE/page.log")
+got="$(releases 'term=Lab%20Show&season=1&ep=2')"
+[[ "$got" == "Lab.Show.1x02.ITA.WEB-DLRip.x264-LAB.mkv 2097152" ]] || fail "v1 release Lab Show S01E02 returned: '$got'"
+[[ $(wc -l <"$STATE/page.log") -eq $asked_before ]] || fail "v1 release asked xdcc.eu again for a season it has: $(tr '\n' ',' <"$STATE/page.log")"
+got="$(releases 'term=Missing%20Show')"
+[[ -z "$got" && "$(tail -1 "$STATE/page.log")" == "/search.php missing show" ]] || fail "v1 release Missing Show: '$got', $(tr '\n' ',' <"$STATE/page.log")"
+ok "v1 networks and release search: the Newznab search, its cache and its xdcc.eu requests"

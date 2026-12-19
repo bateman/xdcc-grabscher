@@ -155,6 +155,12 @@
     <Compile Include="Plugin\Irc\Networks\XdccEuTest.cs" />
     <Compile Include="Plugin\Webserver\Compat\SyntheticNzbTest.cs" />
     <Compile Include="Plugin\Webserver\Compat\SabnzbdApi.cs" />
+    <Compile Include="Plugin\Webserver\V1\AuthTest.cs" />
+    <Compile Include="Plugin\Webserver\V1\ConfigTest.cs" />
+    <Compile Include="Plugin\Webserver\V1\JsonTest.cs" />
+    <Compile Include="Plugin\Webserver\V1\MapTest.cs" />
+    <Compile Include="Plugin\Webserver\V1\PagingTest.cs" />
+    <Compile Include="Plugin\Webserver\V1\ThrottleTest.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />

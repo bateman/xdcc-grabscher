@@ -46,6 +46,7 @@ namespace XG.Plugin.Webserver
 
 		IDisposable _server;
 		SignalR.EventForwarder _eventForwarder;
+		V1.MessageForwarder _messageForwarder;
 		CompatJobTracker _compatJobTracker;
 		System.Threading.Timer _silentBotTimer;
 
@@ -103,6 +104,8 @@ namespace XG.Plugin.Webserver
 			Nancy.Helper.ApiKeys = ApiKeys;
 			Nancy.Helper.Salt = salt;
 			Nancy.Helper.PasswortHash = passwortHash;
+			Nancy.Helper.Notifications = Notifications;
+			Nancy.Helper.StartTime = DateTime.UtcNow;
 			Nancy.Helper.OnShutdown += FireShutdown;
 
 			var options = new StartOptions("http://*:" + Settings.Default.WebserverPort)
@@ -119,6 +122,14 @@ namespace XG.Plugin.Webserver
 			_eventForwarder.ApiKeys = ApiKeys;
 			_eventForwarder.Start(typeof(SignalR.EventForwarder).ToString());
 
+			_messageForwarder = new V1.MessageForwarder();
+			_messageForwarder.Servers = Servers;
+			_messageForwarder.Files = Files;
+			_messageForwarder.Searches = Searches;
+			_messageForwarder.Notifications = Notifications;
+			_messageForwarder.ApiKeys = ApiKeys;
+			_messageForwarder.Start(typeof(V1.MessageForwarder).ToString());
+
 			var settings = new RemoteSettings { Version = new Version(), ExternalSearch = new ExternalSearch { Enabled = false } };
 			SignalR.Hub.Helper.RemoteSettings = settings;
 			Nancy.Helper.RemoteSettings = settings;
@@ -128,6 +139,7 @@ namespace XG.Plugin.Webserver
 		{
 			Nancy.Helper.OnShutdown -= FireShutdown;
 			_eventForwarder.Stop();
+			_messageForwarder.Stop();
 			_server.Dispose();
 			StopCompat();
 		}
@@ -155,6 +167,7 @@ namespace XG.Plugin.Webserver
 			// XG_CATEGORY_FOLDERS: "all" or a list of categories whose downloads get their own folder
 			_compatJobTracker.ConfigureCategoryFolders(Environment.GetEnvironmentVariable("XG_CATEGORY_FOLDERS"));
 			FileActions.ReadyFolderResolver = _compatJobTracker.ReadyFolder;
+			Nancy.Helper.CompatJobTracker = _compatJobTracker;
 
 			FileActions.OnFileFinishing += FileFinishing;
 			FileActions.OnFileFinished += FileFinished;
@@ -169,6 +182,7 @@ namespace XG.Plugin.Webserver
 		void StopCompat()
 		{
 			Nancy.Compat.SabnzbdModule.Handler = null;
+			Nancy.Helper.CompatJobTracker = null;
 			if (_silentBotTimer != null)
 			{
 				_silentBotTimer.Dispose();

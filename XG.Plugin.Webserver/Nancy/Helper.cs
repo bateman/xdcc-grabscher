@@ -50,6 +50,9 @@ namespace XG.Plugin.Webserver.Nancy
 		public static string Salt { get; set; }
 		public static string PasswortHash { get; set; }
 		public static RemoteSettings RemoteSettings { get; set; }
+		public static Notifications Notifications { get; set; }
+		public static global::XG.Plugin.Webserver.Compat.Sabnzbd.CompatJobTracker CompatJobTracker { get; set; }
+		public static DateTime StartTime { get; set; }
 
 		public static IEnumerable<Nancy.Api.Model.Domain.AObject> XgObjectsToNancyObjects(IEnumerable<AObject> aObjects)
 		{

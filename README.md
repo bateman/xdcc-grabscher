@@ -395,6 +395,36 @@ The XG log (`docker logs xdccgetarr`) shows what happened to each grab: the requ
 - The reported SABnzbd version is a fixed compatibility value.
 - API keys are passed in the URL, as Newznab and SABnzbd clients expect. Keep XG on your LAN (see below) and do not share these URLs.
 
+## Web API v1 (for the new UI)
+
+A JSON API below `/api/v1` for the new web interface, next to the old one, which keeps working unchanged, as do `/api/1.0`, the Newznab and SABnzbd APIs and the old hubs. Names are camelCase, dates ISO 8601 in UTC (`null` for a date that never happened, like the last contact of a bot never seen), enums camelCase strings (`waiting`, `packetCompleted`). An error is the HTTP status (400 for a wrong value, 401 not logged in, 403 without the CSRF header, 404 for an unknown guid) with `{"message": "..."}`. No answer ever holds a password.
+
+**Login.** `POST /api/v1/login` with `{"password": "..."}` answers 204 and sets the cookie of the old interface, `xg.password`, with the salted password hash, now `HttpOnly; SameSite=Strict` for 21 days (`Secure` when the request came with `X-Forwarded-Proto: https`); a wrong password answers 401 after a second. The hubs accept the cookie too. `POST /api/v1/logout` clears it (204), also an outdated one; `GET /api/v1/auth` says `{"loggedIn": true|false}`. Every other route needs the cookie, and every `POST`, `PUT` and `DELETE` but the login also the header `X-Requested-With` with any value: a page of another site can not send it, XG allows no CORS. API keys do not log in here, they stay for `/api/1.0`, Newznab and SABnzbd. The salt changes at every start of XG, and with it the cookie: log in again after a restart.
+
+| Route | Answer |
+| --- | --- |
+| `GET /system/status` | `{version, startTime, uptimeSeconds, runtime}` |
+| `GET /servers`, `POST /servers` `{name, port?}`, `PUT /servers/{guid}` `{enabled}`, `DELETE /servers/{guid}` | `{guid, name, port, enabled, connected, errorCode, channelCount}`; the port defaults to 6667, 6697 for `ircs://` |
+| `GET /channels?server={guid}`, `POST /channels` `{serverGuid, name}`, `PUT /channels/{guid}` `{enabled?, askForVersion?}`, `DELETE /channels/{guid}` | `{guid, serverGuid, name, enabled, connected, userCount, topic, errorCode, botCount, askForVersion}` |
+| `GET /bots?channel={guid}` | `{guid, channelGuid, name, enabled, connected, state, queuePosition, queueTime, speed, packetCount, lastMessage, lastMessageTime, lastContact, infoSpeedMax, infoSpeedCurrent, infoSlotTotal, infoSlotCurrent, infoQueueTotal, infoQueueCurrent, hasNetworkProblems, offersPassiveDccOnly}` |
+| `GET /packets?term=&size=&bot={guid}&offline=false&page=1&pageSize=50&sortKey=name&sortDirection=ascending` | a page (below) of `{guid, botGuid, botName, channelName, serverName, id, name, size, enabled, connected, lastUpdated, lastMentioned, downloading, progress}`: the search of the old interface (`**` wildcards, `-word`), or the packets of `bot`; `sortKey` is `name`, `id`, `size`, `lastUpdated` or `lastMentioned`, `progress` is percent |
+| `PUT /packets/{guid}` `{enabled}` | starts (`true`) or cancels the download, answers the packet |
+| `GET /files`, `DELETE /files/{guid}` | `{guid, name, size, currentSize, speed, timeMissing, packetGuid, botName, state, arrJob}`: `state` is `downloading` or `incomplete` (a part kept for a resume), `arrJob` is `{nzoId, category, client}` when a Sonarr/Radarr/Prowlarr job waits for the download, else `null`; `client` is the application's User-Agent name, `null` for jobs added before this version. `DELETE` cancels a running download, or removes a part |
+| `GET /history?page=&pageSize=` | a page of the finished SABnzbd jobs, newest first: `{nzoId, name, category, client, status, size, added, completed, failMessage, storage}`, `status` `completed` or `failed` |
+| `GET /searches`, `POST /searches` `{name, size?}`, `DELETE /searches/{guid}` | `{guid, name, size}`; a search that exists is answered with 200 instead of 201 |
+| `GET /apikeys`, `POST /apikeys` `{name}`, `PUT /apikeys/{guid}` `{enabled}`, `DELETE /apikeys/{guid}` | `{guid, name, key, enabled, successCount, errorCount}`; `key` is what Prowlarr, Sonarr and Radarr need. A new key starts disabled, as in the old interface |
+| `GET /networks` | the loaded [network definitions](#network-definitions-and-search): `{id, file, name, host, port, tls, channels, xdccEu, search, hasNickServPassword}`; `hasNickServPassword` says whether the settings have one, the same for every network |
+| `GET /notifications?page=&pageSize=` | a page, newest first, of `{guid, type, time, objectName1, parentName1, objectName2, parentName2}` |
+| `GET /config`, `PUT /config` | the settings without secrets: `{autoRegisterNickserv, elasticSearchHost, elasticSearchPort, fileHandlers, ircNick, ircPasswordSet, ircRegisterEmail, jabberPasswordSet, jabberServer, jabberUser, maxDownloadSpeedInKB, readyPath, tempPath, useElasticSearch, useJabberClient, useWebserver, webserverPort, maxDownloads}`. A `PUT` takes the same object: a field left out keeps its value, `ircPassword` and `jabberPassword` set a password and keep it when empty. The web password and the file handlers, which run commands after every download, are changed in the old interface only: `fileHandlers` is shown and ignored in a `PUT` |
+| `GET /release?term=&season=&ep=` | `[{guid, title, size, botName, channelName, serverName, packetId, age}]`, `age` in seconds, `null` if XG does not know |
+| `POST /release` `{guid}` | downloads the packet, like `PUT /packets/{guid}` `{"enabled": true}` |
+
+A page is `{page, pageSize, sortKey, sortDirection, totalRecords, records}`, `pageSize` at most 500.
+
+`GET /release` is the Prowlarr search: it asks the bots of the networks with a live search, or xdcc.eu, with all their limits and caches, and waits up to a minute for them. Each search with a new title costs the same messages to the bots and requests to xdcc.eu as one from Prowlarr.
+
+**Real time.** The SignalR hub `messages` (needs the cookie) calls `receiveMessage(message)` on every client, with `message = {name, body: {action, resource}}`: `name` is `server`, `channel`, `bot`, `file`, `search`, `apikey`, `notification` or `packet`, `action` `added`, `updated` or `deleted`, `resource` the object as the routes above answer it (only `{guid}` when deleted). An object is updated at most once a second, the last state always comes. Packets are only sent while they are downloaded, or when their download is asked for or cancelled; a new or removed packet updates its bot's `packetCount`.
+
 ## Security warning
 
 XG is an old application and still depends on an old web stack, including legacy versions of Nancy, SignalR, jQuery, Bootstrap, and other libraries.

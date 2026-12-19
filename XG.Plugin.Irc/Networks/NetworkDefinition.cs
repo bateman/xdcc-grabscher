@@ -82,6 +82,12 @@ namespace XG.Plugin.Irc.Networks
 		[JsonProperty("season")]
 		public string Season { get; set; }
 
+		/// <summary>
+		/// The name of the file the definition was read from, set by NetworkDefinitions.Load. Internal, so that
+		/// JSON can not set it and a "fileName" field is still refused as unknown.
+		/// </summary>
+		internal string FileName { get; set; }
+
 		public NetworkDefinition()
 		{
 			Enabled = true;

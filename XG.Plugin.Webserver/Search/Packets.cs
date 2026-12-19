@@ -522,7 +522,8 @@ namespace XG.Plugin.Webserver.Search
 					return new Sort(new SortField(aSort, SortField.LONG, aReverse));
 
 				default:
-					return new Sort(new SortField("Name", SortField.STRING, aReverse));
+					// Name is tokenized, Lucene can not sort by it: its field cache fails once there are more words than packets
+					return new Sort(new SortField("SortName", SortField.STRING, aReverse));
 			}
 		}
 
@@ -599,6 +600,7 @@ namespace XG.Plugin.Webserver.Search
 			doc.Add(new Field("Guid", aPacket.Guid.ToString(), Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Id", "" + aPacket.Id, Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Name", NormalizeName(name), Field.Store.YES, Field.Index.ANALYZED));
+			doc.Add(new Field("SortName", name.ToLowerInvariant(), Field.Store.NO, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Size", aPacket.Size.ToString(SIZE_STRING), Field.Store.YES, Field.Index.NOT_ANALYZED ));
 			doc.Add(new Field("Speed", "" + (aPacket.File != null ? aPacket.File.Speed : 0), Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("TimeMissing", "" + (aPacket.File != null ? aPacket.File.TimeMissing : 0), Field.Store.YES, Field.Index.NOT_ANALYZED));

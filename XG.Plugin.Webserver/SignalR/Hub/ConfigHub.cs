@@ -87,7 +87,7 @@ namespace XG.Plugin.Webserver.SignalR.Hub
 		}
 
 		// file names are appended to these folders as strings, so they need the trailing separator that Program adds on startup
-		static string NormalizeFolder(string aFolder, string aCurrent)
+		internal static string NormalizeFolder(string aFolder, string aCurrent)
 		{
 			if (string.IsNullOrWhiteSpace(aFolder))
 			{

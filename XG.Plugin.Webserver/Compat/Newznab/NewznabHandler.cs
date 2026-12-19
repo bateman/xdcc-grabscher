@@ -113,7 +113,11 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 			}
 		}
 
-		NewznabResponse Search(NewznabRequest aRequest, string aApiUrl, string aApiKey)
+		/// <summary>
+		/// The packets of a search: asks the networks with a live search first, with all their limits
+		/// and caches, then searches the index. The web API's release search uses it too.
+		/// </summary>
+		public static Webserver.Search.Result FindPackets(NewznabRequest aRequest)
 		{
 			// bots announce their packets over and over, so the recent feed goes by when a packet started to offer its file
 			string sort = aRequest.IsRecent ? "LastUpdated" : "LastMentioned";
@@ -122,7 +126,12 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 			{
 				LiveSearch.Search(string.Join(" ", aRequest.Title), aRequest.Season, LiveSearchCategories(aRequest.Categories), LiveSearchWait);
 			}
-			var result = Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.AnyOf, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
+			return Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.AnyOf, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
+		}
+
+		NewznabResponse Search(NewznabRequest aRequest, string aApiUrl, string aApiKey)
+		{
+			var result = FindPackets(aRequest);
 
 			var items = new List<NewznabItem>();
 			foreach (var packet in result.Packets)
