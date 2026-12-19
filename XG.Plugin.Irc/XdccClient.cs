@@ -342,8 +342,12 @@ namespace XG.Plugin.Irc
 							ClientQuit((QuitEventArgs) tEvent.Event);
 							break;
 						case IrcEvent.EventType.ReadLine:
-							OnReadLine(this, new EventArgs<string>(((ReadLineEventArgs) tEvent.Event).Line));
+						{
+							string line = ((ReadLineEventArgs) tEvent.Event).Line;
+							ChannelText.Capture(Server.Name, line);
+							OnReadLine(this, new EventArgs<string>(line));
 							break;
+						}
 						case IrcEvent.EventType.Topic:
 							ClientTopic((TopicEventArgs) tEvent.Event);
 							break;
