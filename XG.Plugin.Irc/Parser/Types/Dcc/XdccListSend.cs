@@ -44,9 +44,9 @@ namespace XG.Plugin.Irc.Parser.Types.Dcc
 			string[] tDataList = text.Split(' ');
 			if (tDataList[0] == "SEND" && tDataList.Length >= 5)
 			{
+				// every parser sees every message: any other file is a download, DownloadFromBot's
 				if (!Helper.Match(tDataList[1], ".*\\.txt$").Success)
 				{
-					Log.Error("Parse() " + aMessage.Nick + " send no text file: " + tDataList[1]);
 					return false;
 				}
 
