@@ -78,6 +78,21 @@ namespace XG.Plugin.Webserver.Search
 		const int MAX_REPLACEMENTS_TWO_WILDCARDS_FIRST = 10;
 		const int MAX_REPLACEMENTS_TWO_WILDCARDS_SECOND = 30;
 
+		// they come next to the videos of a release, an *Arr must not take one for an episode or a movie
+		static readonly HashSet<string> SideFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		{
+			".srt", ".sub", ".idx", ".ass", ".ssa", ".vtt", ".sup", ".nfo", ".sfv", ".md5", ".jpg", ".jpeg", ".png"
+		};
+
+		/// <summary>
+		/// A subtitle, an info file or a picture, by the extension of its name.
+		/// </summary>
+		public static bool IsSideFile(string aName)
+		{
+			int dot = (aName ?? "").LastIndexOf('.');
+			return dot >= 0 && SideFiles.Contains(aName.Substring(dot).Trim());
+		}
+
 		const string SIZE_STRING = "000000000000";
 
 		static bool _saveNeeded;
@@ -259,6 +274,7 @@ namespace XG.Plugin.Webserver.Search
 		/// any-of group must match, a group token ending in * matches every token starting with it;
 		/// no excluded token may match. Without any required token or group all packets match.
 		/// Packets of bots which only offer passive DCC transfers can be left out, XG can not download them.
+		/// Subtitles, info files and pictures are always left out (see IsSideFile).
 		/// </summary>
 		public static Result GetResults(IEnumerable<string> aRequired, IEnumerable<string> aExcluded, IEnumerable<string[]> aAnyOf, bool aShowOfflineBots, bool aHidePassiveBots, int aStart, int aLimit, string aSort, bool aReverse)
 		{
@@ -302,6 +318,8 @@ namespace XG.Plugin.Webserver.Search
 			{
 				query.Add(new TermQuery(new Term("PassiveOnly", "1")), Occur.MUST_NOT);
 			}
+			// left out here and not after the search, so that a page is full and the *Arr asks for the next one
+			query.Add(new TermQuery(new Term("SideFile", "1")), Occur.MUST_NOT);
 
 			using (var reader = _writer.GetReader())
 			{
@@ -588,6 +606,7 @@ namespace XG.Plugin.Webserver.Search
 			doc.Add(new Field("LastUpdated", "" + aPacket.LastUpdated.ToTimestamp(), Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Online", aPacket.Parent.Connected ? "1" : "0", Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("PassiveOnly", aPacket.Parent.OffersPassiveDccOnly ? "1" : "0", Field.Store.YES, Field.Index.NOT_ANALYZED));
+			doc.Add(new Field("SideFile", IsSideFile(name) ? "1" : "0", Field.Store.NO, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Enabled", aPacket.Enabled ? "1" : "0", Field.Store.YES, Field.Index.NOT_ANALYZED));
 			doc.Add(new Field("Connected", aPacket.Connected ? "1" : "0", Field.Store.YES, Field.Index.NOT_ANALYZED));
 			return doc;

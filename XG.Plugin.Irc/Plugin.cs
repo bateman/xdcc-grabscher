@@ -219,7 +219,9 @@ namespace XG.Plugin.Irc
 				{
 					var connection = entry.Connection;
 					int count = Networks.XdccEuSearch.AddPacks(rows, connection.Network, connection.Server, connection.ChannelUsers, _xdccEuPackets);
-					added.Add(count + " for " + connection.Network.Id);
+					// a server.host xdcc.eu writes differently keeps every row out
+					string hosts = count == 0 && rows.Count > 0 ? " (xdcc.eu names " + string.Join(", ", rows.Select(r => r.Host).Distinct(StringComparer.OrdinalIgnoreCase).Take(3)) + ")" : "";
+					added.Add(count + " for " + connection.Network.Id + hosts);
 				}
 				_log.Info("xdcc.eu '" + search.Key.Query + "': " + rows.Count + " packs, " + string.Join(", ", added) + "; the others are on other networks or channels, or their bot is not there");
 			}

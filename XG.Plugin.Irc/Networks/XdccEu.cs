@@ -37,7 +37,6 @@ namespace XG.Plugin.Irc.Networks
 	/// </summary>
 	public class XdccEuRow
 	{
-		public string Network { get; set; }
 		public string Host { get; set; }
 		public string Channel { get; set; }
 		public string Bot { get; set; }
@@ -80,7 +79,6 @@ namespace XG.Plugin.Irc.Networks
 				int pack;
 				var parsed = new XdccEuRow
 				{
-					Network = Text(cells[0]),
 					Host = Attribute(Host, cells[1]),
 					Channel = Attribute(ChannelName, cells[1]),
 					Bot = Text(cells[2]),
@@ -292,9 +290,15 @@ namespace XG.Plugin.Irc.Networks
 			request.ReadWriteTimeout = timeout;
 			request.UserAgent = "Mozilla/5.0 (compatible; XG)";
 			request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+			// a redirect could send XG to a service next to it, on 127.0.0.1 of the VPN container; xdcc.eu answers https without one
+			request.AllowAutoRedirect = false;
 			using (var response = (HttpWebResponse) request.GetResponse())
 			using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
 			{
+				if (response.StatusCode != HttpStatusCode.OK)
+				{
+					throw new WebException("xdcc.eu answered " + (int) response.StatusCode + " " + response.StatusDescription);
+				}
 				var page = new StringBuilder();
 				var buffer = new char[64 * 1024];
 				int read;

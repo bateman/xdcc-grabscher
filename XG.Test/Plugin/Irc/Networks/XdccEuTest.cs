@@ -50,7 +50,6 @@ namespace XG.Test.Plugin.Irc.Networks
 			Assert.AreEqual(3, rows.Count, "the header, the row without server and the cut row are left out");
 
 			var ara = rows[1];
-			Assert.AreEqual("iRC.arabaphenix.it", ara.Network);
 			Assert.AreEqual("irc.arabaphenix.it", ara.Host);
 			Assert.AreEqual("#arabafenice", ara.Channel);
 			Assert.AreEqual("ArA|SerieTv|02", ara.Bot);

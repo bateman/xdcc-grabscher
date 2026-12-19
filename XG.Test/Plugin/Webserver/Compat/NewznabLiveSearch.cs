@@ -122,9 +122,11 @@ namespace XG.Test.Plugin.Webserver.Compat
 			var doc = Search("t", "tvsearch", "q", "Alice in Borderland", "season", "2", "ep", "1");
 			var titles = doc.SelectNodes("/rss/channel/item/title").Cast<XmlNode>().Select(n => n.InnerText).ToList();
 			CollectionAssert.AreEqual(new[] { "Alice.In.Borderland.2x01.Episodio.1.iTALiAN.NFRip.XviD-Pir8.avi" }, titles);
-			Assert.IsTrue(NewznabHandler.IsSideFile("a.NFO"));
-			Assert.IsFalse(NewznabHandler.IsSideFile("Lab.Show.1x01.mkv"));
-			Assert.IsFalse(NewznabHandler.IsSideFile("no extension"));
+			// left out by the index, not after it: the total counts what is returned, a page is full
+			Assert.AreEqual("1", doc.SelectSingleNode("//*[local-name()='response']/@total").Value);
+			Assert.IsTrue(XG.Plugin.Webserver.Search.Packets.IsSideFile("a.NFO"));
+			Assert.IsFalse(XG.Plugin.Webserver.Search.Packets.IsSideFile("Lab.Show.1x01.mkv"));
+			Assert.IsFalse(XG.Plugin.Webserver.Search.Packets.IsSideFile("no extension"));
 		}
 
 		[Test]
