@@ -47,6 +47,9 @@ export function fixtures(method, route, body) {
     return found;
   }
   if (method === 'GET' && path === '/packets') {
+    // as XG: an unknown sort key is a 400
+    const sortKey = params.get('sortKey') ?? 'name';
+    if (!['name', 'id', 'size', 'lastUpdated', 'lastMentioned'].includes(sortKey)) return { status: 400, message: 'sortKey must be one of name, id, size, lastUpdated, lastMentioned' };
     const page = Number(params.get('page') ?? 1);
     const pageSize = Number(params.get('pageSize') ?? 50);
     const term = (params.get('term') ?? '').toLowerCase().split(/\s+/);

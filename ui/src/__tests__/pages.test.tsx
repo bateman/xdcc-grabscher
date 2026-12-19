@@ -108,3 +108,12 @@ describe('format', () => {
     expect(percent(50, 40)).toBe(100);
   });
 });
+
+describe('packet columns', () => {
+  it('sort only by keys the API accepts', async () => {
+    const { packetColumns, PACKET_SORT_KEYS } = await import('Search/SearchPage');
+    const sortable = packetColumns.filter((c) => c.isSortable).map((c) => c.name);
+    expect(sortable.length).toBeGreaterThan(0);
+    sortable.forEach((name) => expect(PACKET_SORT_KEYS).toContain(name));
+  });
+});
