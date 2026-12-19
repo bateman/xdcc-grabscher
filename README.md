@@ -13,7 +13,6 @@ It still reports itself as **XG 3.3.3.2**.
 
 ### XDCCGetarr (in progress)
 
-- A **new web interface** under `/v2/`, built on Sonarr's components and styles (React, Vite; source and its notice in [ui/](ui/README.md)). It grows page by page, and the old interface at `/` stays until the new one does everything it does. Today: login, Networks, System status
 - A JSON API under `/api/v1`, with a SignalR hub `messages`, for the new interface ([Web API v1](#web-api-v1-for-the-new-ui)). SABnzbd jobs now remember which application added them (its User-Agent name)
 - Packets sorted by name are sorted by the whole name: the old interface sorted them by one of the words in it
 

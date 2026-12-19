@@ -1,3 +1,6 @@
+// From Sonarr's Components/Link/Link.tsx (GPL-3.0-or-later), modified for
+// XDCCGetarr on 2026-12-19: a button is type="button" unless told otherwise,
+// also when no component is given (it submitted its form).
 import classNames from 'classnames';
 import React, {
   ComponentPropsWithoutRef,
@@ -79,7 +82,7 @@ export default function Link<C extends ElementType = 'button'>({
   return (
     <Component
       type={
-        component === 'button' || component === 'input'
+        Component === 'button' || Component === 'input'
           ? type || 'button'
           : type
       }
