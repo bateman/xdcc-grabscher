@@ -1,7 +1,7 @@
 import React from 'react';
 import { useServers, useSetServerEnabled } from 'Api/hooks';
 import { Server } from 'Api/types';
-import Icon from 'Components/Icon';
+import Icon, { IconKind, IconName } from 'Components/Icon';
 import IconButton from 'Components/Link/IconButton';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import PageContent from 'Components/Page/PageContent';
@@ -21,25 +21,48 @@ const columns: Column[] = [
   { name: 'actions', label: '', isVisible: true },
 ];
 
+export function serverStatus(server: Server): {
+  name: IconName;
+  kind: IconKind;
+  title: string;
+} {
+  if (!server.enabled) {
+    return { name: icons.SUBTRACT, kind: kinds.DEFAULT, title: 'Disabled' };
+  }
+
+  if (server.connected) {
+    return { name: icons.CHECK_CIRCLE, kind: kinds.SUCCESS, title: 'Connected' };
+  }
+
+  return {
+    name: icons.WARNING,
+    kind: kinds.WARNING,
+    title: server.errorCode
+      ? `Not connected: ${server.errorCode}`
+      : 'Not connected',
+  };
+}
+
 function ServerRow({ server }: { server: Server }) {
   const setEnabled = useSetServerEnabled();
+  const status = serverStatus(server);
 
   return (
     <TableRow>
       <TableRowCell>
-        <Icon
-          name={server.connected ? icons.CHECK_CIRCLE : icons.CIRCLE}
-          kind={server.connected ? kinds.SUCCESS : kinds.DEFAULT}
-          title={server.connected ? 'Connected' : 'Not connected'}
-        />
+        <Icon name={status.name} kind={status.kind} title={status.title} />
       </TableRowCell>
       <TableRowCell>{server.name}</TableRowCell>
       <TableRowCell>{server.port}</TableRowCell>
       <TableRowCell>{server.channelCount}</TableRowCell>
       <TableRowCell>
         <IconButton
-          name={server.enabled ? icons.UNMONITORED : icons.MONITORED}
-          title={server.enabled ? 'Disable' : 'Enable'}
+          name={server.enabled ? icons.CHECK_SQUARE : icons.SQUARE}
+          title={
+            server.enabled
+              ? 'Enabled: click to disable'
+              : 'Disabled: click to enable'
+          }
           isDisabled={setEnabled.isPending}
           onPress={() =>
             setEnabled.mutate({ guid: server.guid, enabled: !server.enabled })

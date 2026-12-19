@@ -9,7 +9,6 @@ import { fixtures } from './fixtures.mjs';
 const dist = path.resolve(import.meta.dirname, '../dist');
 const port = Number(process.env.PORT ?? 5558);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
-let loggedIn = false;
 
 function json(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -25,15 +24,20 @@ function readBody(req) {
 }
 
 async function api(req, res, route) {
+  const loggedIn = /(?:^|; )mock=1(?:;|$)/.test(req.headers.cookie ?? '');
   if (route === '/auth') return json(res, 200, { loggedIn });
   if (route === '/login') {
     const body = await readBody(req);
-    loggedIn = body?.password === 'test';
-    return loggedIn ? json(res, 204) : json(res, 401, { message: 'wrong password' });
+    if (body?.password !== 'test') return json(res, 401, { message: 'wrong password' });
+    res.setHeader('Set-Cookie', 'mock=1; Path=/; HttpOnly; SameSite=Strict');
+    return json(res, 204);
   }
   if (!loggedIn) return json(res, 401, { message: 'not logged in' });
   if (req.method !== 'GET' && !req.headers['x-requested-with']) return json(res, 403, { message: 'missing X-Requested-With' });
-  if (route === '/logout') { loggedIn = false; return json(res, 204); }
+  if (route === '/logout') {
+    res.setHeader('Set-Cookie', 'mock=; Path=/; Max-Age=0');
+    return json(res, 204);
+  }
   const found = fixtures(req.method, route, await readBody(req));
   return found === undefined ? json(res, 404, { message: 'not found' }) : json(res, 200, found);
 }

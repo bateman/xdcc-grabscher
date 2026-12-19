@@ -72,3 +72,15 @@ describe('formatUptime', () => {
     expect(formatUptime(86400)).toBe('1d 0h 0m');
   });
 });
+
+describe('serverStatus', () => {
+  it('tells disabled, connected and failing servers apart', async () => {
+    const { serverStatus } = await import('Network/NetworksPage');
+    const server = { guid: 'a', name: 'x', port: 6667, channelCount: 0 };
+    expect(serverStatus({ ...server, enabled: false, connected: false }).title).toBe('Disabled');
+    expect(serverStatus({ ...server, enabled: true, connected: true }).title).toBe('Connected');
+    expect(
+      serverStatus({ ...server, enabled: true, connected: false, errorCode: 'ConnectionRefused' }).title
+    ).toBe('Not connected: ConnectionRefused');
+  });
+});
