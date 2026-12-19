@@ -255,11 +255,12 @@ namespace XG.Plugin.Webserver.Search
 		}
 
 		/// <summary>
-		/// Searches with already analyzed tokens. Every required and prefix token must match,
-		/// no excluded token may match. Without any required or prefix token all packets match.
+		/// Searches with already analyzed tokens. Every required token and one token of each
+		/// any-of group must match, a group token ending in * matches every token starting with it;
+		/// no excluded token may match. Without any required token or group all packets match.
 		/// Packets of bots which only offer passive DCC transfers can be left out, XG can not download them.
 		/// </summary>
-		public static Result GetResults(IEnumerable<string> aRequired, IEnumerable<string> aExcluded, IEnumerable<string> aPrefixes, bool aShowOfflineBots, bool aHidePassiveBots, int aStart, int aLimit, string aSort, bool aReverse)
+		public static Result GetResults(IEnumerable<string> aRequired, IEnumerable<string> aExcluded, IEnumerable<string[]> aAnyOf, bool aShowOfflineBots, bool aHidePassiveBots, int aStart, int aLimit, string aSort, bool aReverse)
 		{
 			var query = new BooleanQuery();
 			bool positive = false;
@@ -268,9 +269,21 @@ namespace XG.Plugin.Webserver.Search
 				query.Add(new TermQuery(new Term("Name", str)), Occur.MUST);
 				positive = true;
 			}
-			foreach (string str in aPrefixes)
+			foreach (string[] group in aAnyOf)
 			{
-				query.Add(new PrefixQuery(new Term("Name", str)), Occur.MUST);
+				var any = new BooleanQuery();
+				foreach (string str in group)
+				{
+					if (str.EndsWith("*", StringComparison.Ordinal))
+					{
+						any.Add(new PrefixQuery(new Term("Name", str.Substring(0, str.Length - 1))), Occur.SHOULD);
+					}
+					else
+					{
+						any.Add(new TermQuery(new Term("Name", str)), Occur.SHOULD);
+					}
+				}
+				query.Add(any, Occur.MUST);
 				positive = true;
 			}
 			foreach (string str in aExcluded)

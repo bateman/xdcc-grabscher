@@ -111,7 +111,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		{
 			// bots announce their packets over and over, so the recent feed goes by when a packet started to offer its file
 			string sort = aRequest.IsRecent ? "LastUpdated" : "LastMentioned";
-			var result = Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.Prefixes, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
+			var result = Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.AnyOf, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
 
 			var items = new List<NewznabItem>();
 			foreach (var packet in result.Packets)
@@ -129,7 +129,7 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 				items.Add(item);
 			}
 
-			Log.Info("Newznab " + aRequest.Function + (aRequest.IsRecent ? " (recent)" : " '" + string.Join(" ", aRequest.Required.Concat(aRequest.Prefixes.Select(p => p + "*"))) + "'") + " returned " + items.Count + " of " + result.Total);
+			Log.Info("Newznab " + aRequest.Function + (aRequest.IsRecent ? " (recent)" : " '" + string.Join(" ", aRequest.Required.Concat(aRequest.AnyOf.Select(g => "(" + string.Join("|", g) + ")"))) + "'") + " returned " + items.Count + " of " + result.Total);
 			return NewznabResponse.Xml(NewznabXml.Results(items, aRequest.Offset, result.Total, aApiUrl));
 		}
 

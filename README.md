@@ -278,7 +278,7 @@ Packets you start yourself in the XG web interface have no category and stay in 
 **Searching**
 
 - Text queries are matched against packet file names the same way the XG search does. Dots, dashes and underscores count as word separators, and `-word` excludes a word.
-- Sonarr episode searches become `S02E05`. Season searches match every packet whose name contains a token starting with `S02`. Daily shows are matched by their date.
+- Sonarr episode searches become `S02E05`, `2x05` or `02x05`, whichever a packet uses. Season searches match every packet whose name contains a token starting with `S02`, `2x` or `02x`. Daily shows are matched by their date.
 - XG does not know whether a packet is a movie or an episode. The category comes from the request: movie searches are returned as Movies, TV searches as TV, other searches in the requested category or as Other (8000).
 - The publish date is when the packet started to offer its file (when XG first saw it, or when the bot put a different file under that pack number). Bots announce their packets over and over, so the announcement time would make old packets look new. The feed without a search term (RSS) is sorted the same way.
 - Bots reuse pack numbers. If a packet offers a different file by the time it is grabbed, the grab is refused, so the wrong file is never downloaded.
@@ -314,7 +314,7 @@ The XG log (`docker logs xdcc-grabscher`) shows what happened to each grab: the 
 
 ### Known limitations
 
-- Text search only; no IMDb/TVDB/TMDB id lookups, no anime absolute episode numbers, and names like `2x05` are not found by episode searches.
+- Text search only; no IMDb/TVDB/TMDB id lookups and no anime absolute episode numbers.
 - Removing a *downloading* item from the *Arr queue stops the XDCC transfer, and XG always deletes the partial file, even if the *Arr was asked to keep data.
 - XG has no pause or priorities. SABnzbd priorities are accepted but ignored.
 - Bots that only offer passive (reverse) DCC need forwarded ports, see [Passive DCC](#passive-dcc).

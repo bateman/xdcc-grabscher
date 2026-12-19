@@ -198,6 +198,37 @@ namespace XG.Test.Plugin.Webserver.Compat
 		}
 
 		[Test]
+		public void TvSearchNumberXNumberTest()
+		{
+			// many non-English release names write S02E05 as 2x05 or 02x05
+			var bot = new XG.Model.Domain.Bot { Name = "[XG]Ita", Connected = true };
+			_data.Servers.All.First().Channels.First().AddBot(bot);
+			string e205 = AddPacket(bot, 1, "Altro.Show.2x05.ITA.WEB-DL.1080p.mkv");
+			string e206 = AddPacket(bot, 2, "Altro.Show.02x06.ITA.WEB-DL.1080p.mkv");
+			string e110 = AddPacket(bot, 3, "Altro.Show.1x10.ITA.WEB-DL.1080p.mkv");
+			string e1001 = AddPacket(bot, 4, "Altro.Show.10x01.ITA.WEB-DL.1080p.mkv");
+
+			CollectionAssert.AreEqual(new[] { e205 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "2", "ep", "5")));
+			CollectionAssert.AreEqual(new[] { e206 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "2", "ep", "6")));
+			CollectionAssert.AreEquivalent(new[] { e205, e206 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "2")));
+
+			// season 1 is not season 10, and the other way round
+			CollectionAssert.AreEqual(new[] { e110 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "1")));
+			CollectionAssert.AreEqual(new[] { e1001 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "10")));
+			CollectionAssert.AreEqual(new[] { e110 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "1", "ep", "10")));
+			CollectionAssert.AreEqual(new[] { e1001 }, Titles(Search("t", "tvsearch", "q", "Altro Show", "season", "10", "ep", "1")));
+
+			// the S02E05 spelling is still found next to them
+			CollectionAssert.AreEqual(new[] { _data.Episode205.Name }, Titles(Search("t", "tvsearch", "q", "Some Show", "season", "2", "ep", "5")));
+		}
+
+		static string AddPacket(XG.Model.Domain.Bot aBot, int aId, string aName)
+		{
+			aBot.AddPacket(new XG.Model.Domain.Packet { Id = aId, Name = aName, Size = 100, LastMentioned = DateTime.UtcNow });
+			return aName;
+		}
+
+		[Test]
 		public void TvSearchDailyTest()
 		{
 			var doc = Search("t", "tvsearch", "q", "Daily Show", "season", "2024", "ep", "05/12");
