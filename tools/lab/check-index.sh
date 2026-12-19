@@ -186,8 +186,9 @@ python3 - "$(curl -sS -b "xg.password=$cookie" "$U/api/v1/networks")" <<'PY' || 
 import json, sys
 networks = json.loads(sys.argv[1])
 expected = {"id": "lab", "file": "lab.json", "name": "XG lab, searched on a fake xdcc.eu", "host": "127.0.0.1", "port": 16667,
-            "tls": False, "channels": ["#lab"], "xdccEu": True, "search": False, "hasNickServPassword": False}
-ok = networks == [expected]
+            "tls": False, "channels": ["#lab"], "xdccEu": True, "search": False, "hasNickServPassword": True}
+# XG's default IRC password, password123, is set and never shown
+ok = networks == [expected] and "password123" not in sys.argv[1]
 print(("ok   " if ok else "FAIL ") + "v1 networks: " + json.dumps(networks))
 sys.exit(0 if ok else 1)
 PY

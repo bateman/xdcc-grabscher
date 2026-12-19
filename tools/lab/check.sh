@@ -149,8 +149,8 @@ answer=$(put -w '\n%{http_code}' -H 'X-Requested-With: XMLHttpRequest' -d '{"ena
 echo "ok   v1 writes: 403 without X-Requested-With, 200 with it, 404 and 400 as JSON"
 
 config=$(curl -sS -b "xg.password=$cookie" "$V/config")
-[[ $config == *'"ircPasswordSet":'* && $config == *'"jabberPasswordSet":'* && $config == *'"webserverPort":15556'* ]] || fail "v1 config: $config"
-if grep -qiE 'xgisgreat|"(password|ircPasswort|ircPassword|jabberPassword)"' <<<"$config"; then fail "v1 config shows a password: $config"; fi
+[[ $config == *'"ircPasswordSet":true'* && $config == *'"jabberPasswordSet":'* && $config == *'"webserverPort":15556'* ]] || fail "v1 config: $config"
+if grep -qiE 'xgisgreat|password123|"(password|ircPasswort|ircPassword|jabberPassword)"' <<<"$config"; then fail "v1 config shows a password: $config"; fi
 echo "ok   v1 config holds no password"
 
 # the messages hub sends what changes, as v1 resources
