@@ -29,7 +29,7 @@ namespace XG.Plugin.Webserver.V1
 		Allowed,
 		/// <summary>401: not logged in</summary>
 		NotLoggedIn,
-		/// <summary>403: a write without the X-Requested-With header</summary>
+		/// <summary>403: a request without the X-Requested-With header (all but the login and /auth)</summary>
 		NoCsrfHeader
 	}
 
@@ -58,8 +58,6 @@ namespace XG.Plugin.Webserver.V1
 		{
 			string method = (aMethod ?? "").ToUpperInvariant();
 			string path = (aPath ?? "").TrimEnd('/').ToLowerInvariant();
-			bool write = method != "GET" && method != "HEAD" && method != "OPTIONS";
-
 			// the login is the only write a page of another site may cause: it can only log in with the right password
 			if ((method == "POST" && path == "/login") || (method == "GET" && path == "/auth"))
 			{
@@ -71,8 +69,10 @@ namespace XG.Plugin.Webserver.V1
 			{
 				return Access.NotLoggedIn;
 			}
-			// a page of another site can not send this header without CORS, which XG does not allow
-			if (write && string.IsNullOrWhiteSpace(aRequestedWith))
+			// a page of another site can not send this header without CORS, which XG does not allow. Reads
+			// need it too: some start work (the release search asks IRC bots and xdcc.eu), and the old web
+			// interface sets the same cookie without SameSite, which a browser may send along from another site
+			if (string.IsNullOrWhiteSpace(aRequestedWith))
 			{
 				return Access.NoCsrfHeader;
 			}

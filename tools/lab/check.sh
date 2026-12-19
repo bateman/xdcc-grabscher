@@ -124,10 +124,10 @@ set_cookie=$(json_post -o /dev/null -D - -H 'X-Forwarded-Proto: https' -d '{"pas
 echo "ok   v1 login: 401 with a wrong password, an HttpOnly SameSite=Strict cookie with the right one"
 
 [[ $(curl -sS "$V/auth") == '{"loggedIn":false}' ]] || fail "v1 auth without cookie: $(curl -sS "$V/auth")"
-[[ $(curl -sS -b "xg.password=$cookie" "$V/auth") == '{"loggedIn":true}' ]] || fail "v1 auth with cookie"
+[[ $(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/auth") == '{"loggedIn":true}' ]] || fail "v1 auth with cookie"
 code=$(curl -sS -o /dev/null -w '%{http_code}' "$V/servers")
 [[ $code == 401 ]] || fail "v1 servers without login answers HTTP $code"
-answer=$(curl -sS -b "xg.password=$cookie" -w '\n%{http_code} %{content_type}' "$V/servers")
+answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" -w '\n%{http_code} %{content_type}' "$V/servers")
 [[ $(tail -1 <<<"$answer") == "200 application/json"* ]] || fail "v1 servers: $(tail -1 <<<"$answer")"
 server=$(head -n -1 <<<"$answer" | python3 -c '
 import json, sys
@@ -147,8 +147,19 @@ answer=$(put -w '\n%{http_code}' -H 'X-Requested-With: XMLHttpRequest' -d '{"ena
 answer=$(put -w '\n%{http_code}' -H 'X-Requested-With: XMLHttpRequest' -d '{"enabled":"yes"}' "$V/servers/$server")
 [[ $(tail -1 <<<"$answer") == 400 && $answer == *'"message":'* ]] || fail "v1 PUT with a wrong type: $answer"
 echo "ok   v1 writes: 403 without X-Requested-With, 200 with it, 404 and 400 as JSON"
+# reads need the header too: the release search starts IRC traffic, and the old web
+# interface's cookie (no SameSite) may come along with a request from another site
+code=$(curl -sS -o /dev/null -w '%{http_code}' -b "xg.password=$cookie" "$V/release?term=good")
+[[ $code == 403 ]] || fail "v1 release search without X-Requested-With answers HTTP $code"
+code=$(curl -sS -o /dev/null -w '%{http_code}' -b "xg.password=$cookie" "$V/servers")
+[[ $code == 403 ]] || fail "v1 GET without X-Requested-With answers HTTP $code"
+for path in "packets?term=good%0AERROR%20forged" "release?term=good%0D%0Aforged"; do
+	code=$(curl -sS -o /dev/null -w '%{http_code}' -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/$path")
+	[[ $code == 400 ]] || fail "v1 $path with a line break answers HTTP $code"
+done
+echo "ok   v1 reads: 403 without X-Requested-With, 400 for a search term with a line break"
 
-config=$(curl -sS -b "xg.password=$cookie" "$V/config")
+config=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/config")
 [[ $config == *'"ircPasswordSet":true'* && $config == *'"jabberPasswordSet":'* && $config == *'"webserverPort":15556'* ]] || fail "v1 config: $config"
 if grep -qiE 'xgisgreat|password123|"(password|ircPasswort|ircPassword|jabberPassword)"' <<<"$config"; then fail "v1 config shows a password: $config"; fi
 echo "ok   v1 config holds no password"
@@ -270,7 +281,7 @@ PY
 
 
 # what the new web interface shows of the same downloads
-answer=$(curl -sS -b "xg.password=$cookie" "$V/history?pageSize=500")
+answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/history?pageSize=500")
 python3 - "$answer" <<'PY'
 import json, sys
 page = json.loads(sys.argv[1])
@@ -284,7 +295,7 @@ ok = ok and len(failed) == 2 and all(r["failMessage"] and r["storage"] is None f
 print(("ok   " if ok else "FAIL ") + "v1 history: " + json.dumps(records[:2])[:400])
 sys.exit(0 if ok else 1)
 PY
-answer=$(curl -sS -b "xg.password=$cookie" "$V/packets?term=good&offline=true&sortKey=size&sortDirection=descending")
+answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/packets?term=good&offline=true&sortKey=size&sortDirection=descending")
 python3 - "$answer" <<'PY'
 import json, sys
 page = json.loads(sys.argv[1])
@@ -293,7 +304,7 @@ ok = page["totalRecords"] >= 1 and "Good.Show.S01E01.720p.mkv" in names and all(
 print(("ok   " if ok else "FAIL ") + "v1 packets search: " + json.dumps(page)[:300])
 sys.exit(0 if ok else 1)
 PY
-answer=$(curl -sS -b "xg.password=$cookie" "$V/packets?offline=true&pageSize=500")
+answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/packets?offline=true&pageSize=500")
 python3 - "$answer" <<'PY'
 import json, sys
 page = json.loads(sys.argv[1])
@@ -302,7 +313,7 @@ ok = page["sortKey"] == "name" and page["totalRecords"] == len(names) >= 6 and n
 print(("ok   " if ok else "FAIL ") + "v1 packets of every bot by name: " + json.dumps(names)[:300])
 sys.exit(0 if ok else 1)
 PY
-answer=$(curl -sS -b "xg.password=$cookie" "$V/release?term=good%20show")
+answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/release?term=good%20show")
 python3 - "$answer" <<'PY'
 import json, sys
 releases = json.loads(sys.argv[1])
@@ -311,7 +322,7 @@ print(("ok   " if ok else "FAIL ") + "v1 release search: " + json.dumps(releases
 sys.exit(0 if ok else 1)
 PY
 for path in system/status channels bots files searches apikeys networks notifications; do
-	code=$(curl -sS -o /dev/null -w '%{http_code}' -b "xg.password=$cookie" "$V/$path")
+	code=$(curl -sS -o /dev/null -w '%{http_code}' -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/$path")
 	[[ $code == 200 ]] || fail "v1 $path answers HTTP $code"
 done
 echo "ok   v1 status, channels, bots, files, searches, apikeys, networks and notifications answer"

@@ -427,6 +427,10 @@ namespace XG.Plugin.Webserver.V1
 				return Ok(Paging.Create(SortPackets(bot.Packets, sortKey, descending), page, pageSize, sortKey, sortDirection).Select(Map.Packet));
 			}
 
+			if (HasControl(Param(query, "term")))
+			{
+				return Error(HttpStatusCode.BadRequest, "term must not contain control characters");
+			}
 			// the search of the old web interface; its sort fields are the PascalCase ones
 			string field = char.ToUpperInvariant(sortKey[0]) + sortKey.Substring(1);
 			var results = PacketIndex.GetResults(new XG.Model.Domain.Search { Name = Param(query, "term") ?? "", Size = size }, offline, (page - 1) * pageSize, pageSize, field, descending);
@@ -668,6 +672,10 @@ namespace XG.Plugin.Webserver.V1
 		Response SearchReleases()
 		{
 			var query = Query();
+			if (HasControl(Param(query, "term")))
+			{
+				return Error(HttpStatusCode.BadRequest, "term must not contain control characters");
+			}
 			string season = Param(query, "season");
 			string episode = Param(query, "ep");
 			if (string.IsNullOrWhiteSpace(season) && !string.IsNullOrWhiteSpace(episode))
@@ -786,6 +794,12 @@ namespace XG.Plugin.Webserver.V1
 				}
 			}
 			return query;
+		}
+
+		// a line break in a search term would forge lines in the log and reach the IRC search
+		internal static bool HasControl(string aValue)
+		{
+			return aValue != null && aValue.Any(char.IsControl);
 		}
 
 		static string Param(IDictionary<string, string> aQuery, string aName)

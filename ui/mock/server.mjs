@@ -33,7 +33,7 @@ async function api(req, res, route) {
     return json(res, 204);
   }
   if (!loggedIn) return json(res, 401, { message: 'not logged in' });
-  if (req.method !== 'GET' && !req.headers['x-requested-with']) return json(res, 403, { message: 'missing X-Requested-With' });
+  if (!req.headers['x-requested-with']) return json(res, 403, { message: 'missing X-Requested-With' });
   if (route === '/logout') {
     res.setHeader('Set-Cookie', 'mock=; Path=/; Max-Age=0');
     return json(res, 204);

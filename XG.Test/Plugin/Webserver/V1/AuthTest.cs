@@ -59,21 +59,25 @@ namespace XG.Test.Plugin.Webserver.V1
 			Assert.AreEqual(Access.NotLoggedIn, Auth.Decide("GET", "/servers", null, null, null));
 			Assert.AreEqual(Access.NotLoggedIn, Auth.Decide("GET", "/servers", "", "", null));
 
-			Assert.AreEqual(Access.Allowed, Auth.Decide("GET", "/servers", Hash, Hash, null));
-			Assert.AreEqual(Access.Allowed, Auth.Decide("GET", "/packets", Hash, Hash, null));
+			Assert.AreEqual(Access.Allowed, Auth.Decide("GET", "/servers", Hash, Hash, "XMLHttpRequest"));
+			Assert.AreEqual(Access.Allowed, Auth.Decide("GET", "/packets", Hash, Hash, "XMLHttpRequest"));
 		}
 
 		[Test]
-		public void WritesNeedTheRequestedWithHeader()
+		public void EveryRouteButLoginNeedsTheRequestedWithHeader()
 		{
-			foreach (string method in new[] { "POST", "PUT", "DELETE", "PATCH" })
+			// reads too: the release search starts IRC and xdcc.eu traffic, and the old web
+			// interface's cookie has no SameSite, so an <img> on another site may carry it
+			foreach (string method in new[] { "GET", "HEAD", "POST", "PUT", "DELETE", "PATCH" })
 			{
 				Assert.AreEqual(Access.NoCsrfHeader, Auth.Decide(method, "/servers", Hash, Hash, null), method);
 				Assert.AreEqual(Access.NoCsrfHeader, Auth.Decide(method, "/servers", Hash, Hash, " "), method);
 				Assert.AreEqual(Access.Allowed, Auth.Decide(method, "/servers", Hash, Hash, "XMLHttpRequest"), method);
 			}
-			// the login is the one write without it
+			Assert.AreEqual(Access.NoCsrfHeader, Auth.Decide("GET", "/release", Hash, Hash, null));
+			// the login and /auth are the only routes without it
 			Assert.AreEqual(Access.Allowed, Auth.Decide("POST", "/login", null, Hash, null));
+			Assert.AreEqual(Access.Allowed, Auth.Decide("GET", "/auth", Hash, Hash, null));
 			// the logout needs no valid cookie, but the header
 			Assert.AreEqual(Access.NoCsrfHeader, Auth.Decide("POST", "/logout", null, Hash, null));
 			Assert.AreEqual(Access.Allowed, Auth.Decide("POST", "/logout", null, Hash, "1"));

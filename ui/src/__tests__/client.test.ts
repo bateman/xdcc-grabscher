@@ -15,11 +15,11 @@ function mockFetch(status: number, body?: unknown) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('api', () => {
-  it('sends no CSRF header on GET', async () => {
+  it('sends the CSRF header on reads too', async () => {
     const fetchMock = mockFetch(200, []);
-    await api('GET', '/servers');
+    await api('GET', '/release?term=x');
     const init = fetchMock.mock.calls[0][1]!;
-    expect(init.headers).not.toHaveProperty('X-Requested-With');
+    expect(init.headers).toHaveProperty('X-Requested-With', 'XDCCGetarr');
     expect(init.credentials).toBe('same-origin');
   });
 
