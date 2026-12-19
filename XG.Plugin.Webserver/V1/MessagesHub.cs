@@ -57,7 +57,7 @@ namespace XG.Plugin.Webserver.V1
 		public static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(1);
 		const int MaxQueued = 10000;
 
-		class Message
+		protected class Message
 		{
 			public string Name;
 			public string Action;
@@ -227,7 +227,10 @@ namespace XG.Plugin.Webserver.V1
 			}
 		}
 
-		void Enqueue(Message aMessage)
+		/// <summary>
+		/// Virtual for the tests, which look at what is queued.
+		/// </summary>
+		protected virtual void Enqueue(Message aMessage)
 		{
 			if (!AllowRunning)
 			{

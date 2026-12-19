@@ -123,6 +123,16 @@ set_cookie=$(json_post -o /dev/null -D - -H 'X-Forwarded-Proto: https' -d '{"pas
 [[ $set_cookie == *"; Secure"* ]] || fail "v1 login behind a TLS proxy sets no Secure cookie: $set_cookie"
 echo "ok   v1 login: 401 with a wrong password, an HttpOnly SameSite=Strict cookie with the right one"
 
+# The old interface's login (its Angular posts the hash as JSON) sets the same
+# cookie: its own script can not overwrite an HttpOnly one, so after a restart
+# it could not log in again.
+code=$(json_post -o /dev/null -w '%{http_code}' -d 'wrong' "$U/login")
+[[ $code == 403 ]] || fail "old login with a wrong hash answers HTTP $code"
+set_cookie=$(json_post -o /dev/null -D - -d "$cookie" "$U/login" | tr -d '\r' | grep -i '^set-cookie: *xg\.password=' || true)
+[[ $set_cookie == *"xg.password=$cookie;"* && $set_cookie == *"; HttpOnly"* && $set_cookie == *"; SameSite=Strict"* ]] \
+	|| fail "old login sets no HttpOnly cookie: $set_cookie"
+echo "ok   old login: 403 with a wrong hash, the same HttpOnly cookie with the right one"
+
 [[ $(curl -sS "$V/auth") == '{"loggedIn":false}' ]] || fail "v1 auth without cookie: $(curl -sS "$V/auth")"
 [[ $(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/auth") == '{"loggedIn":true}' ]] || fail "v1 auth with cookie"
 code=$(curl -sS -o /dev/null -w '%{http_code}' "$V/servers")
@@ -295,13 +305,13 @@ ok = ok and len(failed) == 2 and all(r["failMessage"] and r["storage"] is None f
 print(("ok   " if ok else "FAIL ") + "v1 history: " + json.dumps(records[:2])[:400])
 sys.exit(0 if ok else 1)
 PY
-answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/packets?term=good&offline=true&sortKey=size&sortDirection=descending")
+answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/packets?term=good.show&offline=true&sortKey=size&sortDirection=descending")
 python3 - "$answer" <<'PY'
 import json, sys
 page = json.loads(sys.argv[1])
 names = [r["name"] for r in page["records"]]
 ok = page["totalRecords"] >= 1 and "Good.Show.S01E01.720p.mkv" in names and all(r["botName"] and r["serverName"] == "127.0.0.1" for r in page["records"])
-print(("ok   " if ok else "FAIL ") + "v1 packets search: " + json.dumps(page)[:300])
+print(("ok   " if ok else "FAIL ") + "v1 packets search, dots as spaces: " + json.dumps(page)[:300])
 sys.exit(0 if ok else 1)
 PY
 answer=$(curl -sS -b "xg.password=$cookie" -H "X-Requested-With: lab" "$V/packets?offline=true&pageSize=500")

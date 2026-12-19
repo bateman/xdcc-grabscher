@@ -186,8 +186,16 @@ namespace XG.Plugin.Webserver.Search
 
 		public static Results GetResults(Model.Domain.Search aSearch, bool aShowOfflineBots, int aStart, int aLimit, string aSort, bool aReverse)
 		{
+			// the near-real-time reader must be closed; every result is read before it is
+			using (var reader = _writer.GetReader())
+			{
+				return GetResults(new IndexSearcher(reader), aSearch, aShowOfflineBots, aStart, aLimit, aSort, aReverse);
+			}
+		}
+
+		static Results GetResults(IndexSearcher searcher, Model.Domain.Search aSearch, bool aShowOfflineBots, int aStart, int aLimit, string aSort, bool aReverse)
+		{
 			var sort = BuildSort(aSort, aReverse);
-			var searcher = new IndexSearcher(_writer.GetReader());
 
 			if (aSearch.Guid == Model.Domain.Search.SearchDownloads)
 			{

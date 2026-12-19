@@ -159,6 +159,7 @@
     <Compile Include="Plugin\Webserver\V1\ConfigTest.cs" />
     <Compile Include="Plugin\Webserver\V1\JsonTest.cs" />
     <Compile Include="Plugin\Webserver\V1\MapTest.cs" />
+    <Compile Include="Plugin\Webserver\V1\MessageForwarderTest.cs" />
     <Compile Include="Plugin\Webserver\V1\PagingTest.cs" />
     <Compile Include="Plugin\Webserver\V1\ThrottleTest.cs" />
   </ItemGroup>

@@ -75,8 +75,8 @@ namespace XG.Plugin.Webserver.V1
 				return "pageSize must be a number from 1";
 			}
 			aPageSizeNumber = Math.Min(aPageSizeNumber, MaxPageSize);
-			// skipping more than int.MaxValue records would overflow, there are never that many
-			if ((long)(aPageNumber - 1) * aPageSizeNumber > int.MaxValue)
+			// the last record of the page, skip + take, must fit an int: there are never that many
+			if ((long)aPageNumber * aPageSizeNumber > int.MaxValue)
 			{
 				return "page is too large";
 			}

@@ -44,7 +44,10 @@ namespace XG.Test.Plugin.Webserver.V1
 			Assert.IsNull(Paging.Parse("1", "100000", out page, out pageSize));
 			Assert.AreEqual(500, pageSize);
 
-			foreach (var pair in new[] { new[] { "0", null }, new[] { "-1", null }, new[] { "x", null }, new[] { null, "0" }, new[] { null, "abc" }, new[] { "2147483647", "500" } })
+			// the search asks Lucene for skip + take records, page * pageSize: 4294967 * 500 still fits an int
+			Assert.IsNull(Paging.Parse("4294967", "500", out page, out pageSize));
+
+			foreach (var pair in new[] { new[] { "0", null }, new[] { "-1", null }, new[] { "x", null }, new[] { null, "0" }, new[] { null, "abc" }, new[] { "4294968", "500" }, new[] { "2147483647", "500" } })
 			{
 				Assert.IsNotNull(Paging.Parse(pair[0], pair[1], out page, out pageSize), pair[0] + " " + pair[1]);
 			}

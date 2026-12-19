@@ -40,8 +40,8 @@ namespace XG.Plugin.Webserver.Job
 
 			foreach (var search in Searches.All)
 			{
-				search.ResultsOnline = Search.Packets.GetResults(search, false, 0, 1, "Name", false).Total;
-				search.ResultsOffline = Search.Packets.GetResults(search, true, 0, 1, "Name", false).Total - search.ResultsOnline;
+				search.ResultsOnline = Search.Packets.GetResults(search, false, 0, 1, "Id", false).Total;
+				search.ResultsOffline = Search.Packets.GetResults(search, true, 0, 1, "Id", false).Total - search.ResultsOnline;
 				search.Commit();
 			}
 		}

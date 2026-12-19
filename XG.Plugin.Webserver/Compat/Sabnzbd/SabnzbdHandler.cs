@@ -61,11 +61,6 @@ namespace XG.Plugin.Webserver.Compat.Sabnzbd
 			_readyPath = aReadyPath;
 		}
 
-		public string Handle(IDictionary<string, string> aParameters, byte[] aNzbUpload)
-		{
-			return Handle(aParameters, aNzbUpload, null);
-		}
-
 		/// <param name="aParameters">query and form parameters, case insensitive</param>
 		/// <param name="aNzbUpload">the uploaded nzb of mode=addfile, if any</param>
 		/// <param name="aClient">the application calling, see CompatJob.ClientFromUserAgent; null if not known</param>
