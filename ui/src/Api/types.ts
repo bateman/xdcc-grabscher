@@ -37,3 +37,50 @@ export interface Channel {
   botCount: number;
   askForVersion: boolean;
 }
+
+export interface Packet {
+  guid: string;
+  botGuid: string;
+  botName: string;
+  channelName: string;
+  serverName: string;
+  id: number;
+  name: string;
+  size: number;
+  enabled: boolean;
+  connected: boolean;
+  lastUpdated?: string;
+  lastMentioned?: string;
+  downloading: boolean;
+  progress?: number;
+}
+
+export interface Release {
+  guid: string;
+  title: string;
+  size: number;
+  botName: string;
+  channelName: string;
+  serverName: string;
+  packetId: number;
+  age?: number;
+}
+
+export interface ArrJob {
+  nzoId: string;
+  category: string;
+  client?: string;
+}
+
+export interface XgFile {
+  guid: string;
+  name: string;
+  size: number;
+  currentSize: number;
+  speed: number;
+  timeMissing: number;
+  packetGuid?: string;
+  botName?: string;
+  state: string;
+  arrJob?: ArrJob | null;
+}

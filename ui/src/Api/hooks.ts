@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './client';
-import { Server, SystemStatus } from './types';
+import { api, query } from './client';
+import { Packet, Paged, Release, Server, SystemStatus, XgFile } from './types';
 
 export function useAuth() {
   return useQuery({
@@ -54,5 +54,71 @@ export function useSetServerEnabled() {
     mutationFn: ({ guid, enabled }: { guid: string; enabled: boolean }) =>
       api<Server>('PUT', `/servers/${guid}`, { enabled }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['servers'] }),
+  });
+}
+
+export interface PacketQuery {
+  term: string;
+  page: number;
+  pageSize: number;
+  sortKey: string;
+  sortDirection: 'ascending' | 'descending';
+  offline: boolean;
+}
+
+export function usePackets(params: PacketQuery) {
+  return useQuery({
+    queryKey: ['packets', params],
+    queryFn: () => api<Paged<Packet>>('GET', `/packets${query({ ...params })}`),
+    enabled: params.term.trim().length > 1,
+    placeholderData: (previous) => previous,
+  });
+}
+
+// Asks the networks (live search, xdcc.eu) like a Prowlarr search does:
+// only when asked, never on every keystroke
+export function useReleases(term: string) {
+  return useQuery({
+    queryKey: ['release', term],
+    queryFn: () => api<Release[]>('GET', `/release${query({ term })}`),
+    enabled: term.trim().length > 1,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useDownloadPacket() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (guid: string) =>
+      api<unknown>('PUT', `/packets/${guid}`, { enabled: true }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['files'] }),
+  });
+}
+
+export function useGrabRelease() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (guid: string) => api<unknown>('POST', '/release', { guid }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['files'] }),
+  });
+}
+
+// Downloads change every second: polled while the page is open
+export function useFiles() {
+  return useQuery({
+    queryKey: ['files'],
+    queryFn: () => api<XgFile[]>('GET', '/files'),
+    refetchInterval: 2000,
+  });
+}
+
+export function useRemoveFile() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (guid: string) => api<void>('DELETE', `/files/${guid}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['files'] }),
   });
 }

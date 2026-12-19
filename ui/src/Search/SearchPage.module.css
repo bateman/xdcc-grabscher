@@ -1,0 +1,21 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.input {
+  composes: input from 'Components/Form/Input.module.css';
+
+  flex: 1 1 320px;
+}
+
+.hint {
+  margin-bottom: 16px;
+  color: var(--inkMuted);
+}
+
+.name {
+  word-break: break-all;
+}
