@@ -251,5 +251,50 @@ namespace XG.Test.Plugin.Irc.Networks
 			Assert.AreEqual(2, servers.All.Count());
 			Assert.AreEqual(1, server.Channels.Count);
 		}
+
+		[Test]
+		public void ApplyMovedHostTest()
+		{
+			string state = Path.Combine(Path.GetTempPath(), "xg-networks-" + Guid.NewGuid().ToString("N") + ".hosts");
+			try
+			{
+				var servers = new Servers();
+				foreach (string host in new[] { "irc.old.net", "irc.shared.net", "irc.disabled.net", "irc.hand.net" })
+				{
+					servers.Add(host);
+				}
+				System.IO.File.WriteAllLines(state, new[] { "arabaphenix IRC.Old.net", "copy irc.shared.net", "disabled irc.disabled.net", "broken" });
+
+				var arabaphenix = Valid();
+				var copy = NetworkDefinition.FromJson(Arabaphenix.Replace("\"arabaphenix\"", "\"copy\"").Replace("irc.arabaphenix.it", "irc.copy.net"));
+				var other = NetworkDefinition.FromJson(Arabaphenix.Replace("\"arabaphenix\"", "\"other\"").Replace("irc.arabaphenix.it", "irc.shared.net"));
+				NetworkDefinitions.Apply(servers, new[] { arabaphenix, copy, other }, state);
+
+				// the host arabaphenix had is gone; copy's old host is other's now, and stays
+				Assert.IsNull(servers.Server("irc.old.net"));
+				Assert.IsNotNull(servers.Server("irc.arabaphenix.it"));
+				Assert.IsNotNull(servers.Server("irc.copy.net"));
+				Assert.IsNotNull(servers.Server("irc.shared.net"));
+				// a definition not loaded now, and a server no definition added, stay
+				Assert.IsNotNull(servers.Server("irc.disabled.net"));
+				Assert.IsNotNull(servers.Server("irc.hand.net"));
+				CollectionAssert.AreEquivalent(
+					new[] { "arabaphenix irc.arabaphenix.it", "copy irc.copy.net", "other irc.shared.net", "disabled irc.disabled.net" },
+					System.IO.File.ReadAllLines(state));
+
+				// applying again removes nothing
+				NetworkDefinitions.Apply(servers, new[] { arabaphenix, copy, other }, state);
+				Assert.AreEqual(5, servers.All.Count());
+
+				// no state file yet, or none that can be written: nothing removed, no exception
+				System.IO.File.Delete(state);
+				NetworkDefinitions.Apply(servers, new[] { arabaphenix }, Path.Combine(state, "missing", "networks.hosts"));
+				Assert.AreEqual(5, servers.All.Count());
+			}
+			finally
+			{
+				System.IO.File.Delete(state);
+			}
+		}
 	}
 }
