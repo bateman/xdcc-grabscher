@@ -31,6 +31,8 @@ using XG.Config.Properties;
 
 namespace XG.Plugin.Webserver.SignalR.Hub
 {
+	// its Load returns every password, its Save sets the file handlers XG runs as commands
+	[HubAuthorize]
 	public class ConfigHub : Microsoft.AspNet.SignalR.Hub
 	{
 		static readonly ILog Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
