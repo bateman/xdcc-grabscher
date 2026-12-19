@@ -56,29 +56,38 @@ for hub in confighub externalhub packethub; do
 done
 echo "ok   no hub connects without login, all with it"
 # A connection that names no hub is not asked for the login by SignalR; its
-# hub calls must be refused all the same.
-python3 - "$U" <<'PY'
+# hub calls must be refused all the same. With the login, a call works.
+python3 - "$U" "$cookie" <<'PY'
 import json, sys, urllib.error, urllib.parse, urllib.request
-u, q = sys.argv[1], "clientProtocol=1.4"
-def get(path, data=None, timeout=10):
+u, cookie, q = sys.argv[1], sys.argv[2], "clientProtocol=1.4"
+def get(path, data=None, timeout=10, login=False):
+    request = urllib.request.Request(u + path, data)
+    if login:
+        request.add_header("Cookie", "xg.password=" + cookie)
     try:
-        return urllib.request.urlopen(u + path, data, timeout=timeout).read().decode()
+        return urllib.request.urlopen(request, timeout=timeout).read().decode()
     except urllib.error.HTTPError as e:
         return "HTTP %d" % e.code
     except OSError as e:
         return "error %s" % e
-neg = get("/signalr/negotiate?" + q)
-if not neg.startswith("{"):
-    print("ok   a connection without hubs is refused (%s)" % neg); sys.exit(0)
-base = "transport=longPolling&%s&connectionToken=%s" % (q, urllib.parse.quote(json.loads(neg)["ConnectionToken"], safe=""))
-get("/signalr/connect?" + base)
-call = urllib.parse.urlencode({"data": json.dumps({"H": "confighub", "M": "Load", "A": [], "I": 0})}).encode()
-answer = get("/signalr/send?" + base, call)
-if '"R"' not in answer:
-    answer += " | poll: " + get("/signalr/poll?" + base, timeout=15)
-if "xgisgreat" in answer or "IrcPasswort" in answer:
-    print("FAIL: a connection without hubs called confighub.Load: " + answer[:160]); sys.exit(1)
-print("ok   no hub call runs without login (" + answer[:100] + ")")
+def load(hubs, login):
+    neg = get("/signalr/negotiate?" + q + hubs, login=login)
+    if not neg.startswith("{"):
+        return "negotiate: " + neg
+    base = "transport=longPolling&%s&connectionToken=%s%s" % (q, urllib.parse.quote(json.loads(neg)["ConnectionToken"], safe=""), hubs)
+    get("/signalr/connect?" + base, login=login)
+    call = urllib.parse.urlencode({"data": json.dumps({"H": "confighub", "M": "Load", "A": [], "I": 0})}).encode()
+    answer = get("/signalr/send?" + base, call, login=login)
+    if '"R"' not in answer:
+        answer += " | poll: " + get("/signalr/poll?" + base, timeout=15, login=login)
+    return answer
+answer = load("", False)
+if "IrcPasswort" in answer:
+    print("FAIL: a connection without hubs and login called confighub.Load: " + answer[:160]); sys.exit(1)
+answer = load("&connectionData=" + urllib.parse.quote('[{"name":"confighub"}]'), True)
+if "IrcPasswort" not in answer:
+    print("FAIL: confighub.Load does not work with the login: " + answer[:160]); sys.exit(1)
+print("ok   no hub call runs without login, with it confighub.Load works")
 PY
 
 grab() {

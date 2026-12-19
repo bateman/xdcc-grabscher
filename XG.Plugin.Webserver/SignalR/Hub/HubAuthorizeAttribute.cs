@@ -31,12 +31,19 @@ namespace XG.Plugin.Webserver.SignalR.Hub
 {
 	public class HubAuthorizeAttribute : Attribute, IAuthorizeHubConnection, IAuthorizeHubMethodInvocation
 	{
+		// SignalR asks AuthorizeHubConnection only for the hubs a connection names: a connection
+		// naming none is let in and can call any hub, so every call is checked as well
 		public virtual bool AuthorizeHubMethodInvocation (IHubIncomingInvokerContext hubIncomingInvokerContext, bool appliesToMethod)
 		{
-			return true;
+			return LoggedIn(hubIncomingInvokerContext.Hub.Context.Request);
 		}
 
 		public virtual bool AuthorizeHubConnection (HubDescriptor hubDescriptor, IRequest request)
+		{
+			return LoggedIn(request);
+		}
+
+		static bool LoggedIn (IRequest request)
 		{
 			return request.Cookies.ContainsKey("xg.password") && request.Cookies["xg.password"].Value == Helper.PasswortHash;
 		}
