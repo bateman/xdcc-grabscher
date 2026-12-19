@@ -1,0 +1,11 @@
+.name {
+  word-break: break-all;
+}
+
+.progress {
+  min-width: 120px;
+}
+
+.empty {
+  color: var(--inkMuted);
+}

@@ -21,7 +21,8 @@ export interface Server {
   port: number;
   enabled: boolean;
   connected: boolean;
-  errorCode?: string;
+  // camelCase enum name (connectionRefused, ...), null when there is none
+  errorCode?: string | null;
   channelCount: number;
 }
 
@@ -32,8 +33,60 @@ export interface Channel {
   enabled: boolean;
   connected: boolean;
   userCount: number;
-  topic?: string;
-  errorCode?: string;
+  topic?: string | null;
+  // the IRC numeric of the last error (474: banned), null when there is none
+  errorCode?: number | null;
   botCount: number;
   askForVersion: boolean;
+}
+
+export interface Packet {
+  guid: string;
+  botGuid: string;
+  botName: string;
+  channelName: string;
+  serverName: string;
+  id: number;
+  name: string;
+  size: number;
+  enabled: boolean;
+  connected: boolean;
+  // dates are null when it never happened
+  lastUpdated?: string | null;
+  lastMentioned?: string | null;
+  downloading: boolean;
+  // percent, 0-100
+  progress?: number | null;
+}
+
+export interface Release {
+  guid: string;
+  title: string;
+  size: number;
+  botName: string;
+  channelName: string;
+  serverName: string;
+  packetId: number;
+  // seconds, null when not known
+  age?: number | null;
+}
+
+export interface ArrJob {
+  nzoId: string;
+  category: string;
+  // from the User-Agent of the *arr that added it; null for older jobs
+  client?: string | null;
+}
+
+export interface XgFile {
+  guid: string;
+  name: string;
+  size: number;
+  currentSize: number;
+  speed: number;
+  timeMissing: number;
+  packetGuid?: string;
+  botName?: string;
+  state: 'downloading' | 'incomplete';
+  arrJob?: ArrJob | null;
 }

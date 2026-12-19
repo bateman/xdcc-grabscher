@@ -39,7 +39,9 @@ async function api(req, res, route) {
     return json(res, 204);
   }
   const found = fixtures(req.method, route, await readBody(req));
-  return found === undefined ? json(res, 404, { message: 'not found' }) : json(res, 200, found);
+  if (found === undefined) return json(res, 404, { message: 'not found' });
+  if (found.status >= 400) return json(res, found.status, { message: found.message });
+  return json(res, 200, found);
 }
 
 http.createServer((req, res) => {

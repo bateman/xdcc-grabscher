@@ -12,7 +12,9 @@ import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import Page from 'Components/Page/Page';
 import PlaceholderPage from 'Components/Page/PlaceholderPage';
 import LoginPage from 'Login/LoginPage';
+import QueuePage from 'Activity/QueuePage';
 import NetworksPage from 'Network/NetworksPage';
+import SearchPage from 'Search/SearchPage';
 import StatusPage from 'System/StatusPage';
 
 // The UI is served under /v2/ until it replaces the old one (vite.config.ts)
@@ -56,9 +58,9 @@ export function AppRoutes() {
   return (
     <Page>
       <Routes>
-        <Route path="/" element={<PlaceholderPage title="Search" />} />
+        <Route path="/" element={<SearchPage />} />
         <Route path="/networks" element={<NetworksPage />} />
-        <Route path="/activity/queue" element={<PlaceholderPage title="Queue" />} />
+        <Route path="/activity/queue" element={<QueuePage />} />
         <Route path="/activity/history" element={<PlaceholderPage title="History" />} />
         <Route path="/settings/*" element={<PlaceholderPage title="Settings" />} />
         <Route path="/system/status" element={<StatusPage />} />

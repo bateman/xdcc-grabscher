@@ -13,7 +13,7 @@ It still reports itself as **XG 3.3.3.2**.
 
 ### XDCCGetarr (in progress)
 
-- A **new web interface** under `/v2/`, built on Sonarr's components and styles (React, Vite; source and its notice in [ui/](ui/README.md)). It grows page by page, and the old interface at `/` stays until the new one does everything it does. Today: login, Networks, System status
+- A **new web interface** under `/v2/`, built on Sonarr's components and styles (React, Vite; source and its notice in [ui/](ui/README.md)). It grows page by page, and the old interface at `/` stays until the new one does everything it does. Today: login, Search (known packets, or asking the networks as a Prowlarr search does), Queue, Networks, System status
 
 ### 3.3.3.2
 
