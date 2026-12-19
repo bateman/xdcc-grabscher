@@ -139,6 +139,14 @@ namespace XG.Test.Plugin.Irc.Networks
 			AssertInvalid(definition, "{query}");
 
 			definition = Valid();
+			definition.Search.Command = "xdcc search {query}\r\nQUIT";
+			AssertInvalid(definition, "control characters");
+
+			definition = Valid();
+			definition.Search.Separator = "";
+			AssertInvalid(definition, "search.separator");
+
+			definition = Valid();
 			definition.Search.MinIntervalSeconds = 0;
 			AssertInvalid(definition, "minIntervalSeconds");
 		}

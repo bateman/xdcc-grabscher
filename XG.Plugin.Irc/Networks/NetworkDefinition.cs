@@ -274,11 +274,12 @@ namespace XG.Plugin.Irc.Networks
 		internal List<string> Validate()
 		{
 			var errors = new List<string>();
-			if (string.IsNullOrWhiteSpace(Command) || !Command.Contains("{query}"))
+			// a line break would send a second IRC command
+			if (string.IsNullOrWhiteSpace(Command) || !Command.Contains("{query}") || Command.Any(char.IsControl))
 			{
-				errors.Add("search.command must contain {query}");
+				errors.Add("search.command must contain {query} and no control characters");
 			}
-			if (Separator == null || Separator.Length > 1)
+			if (Separator == null || Separator.Length != 1 || char.IsControl(Separator[0]))
 			{
 				errors.Add("search.separator must be one character");
 			}
