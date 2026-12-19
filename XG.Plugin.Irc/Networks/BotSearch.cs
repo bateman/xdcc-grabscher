@@ -87,6 +87,11 @@ namespace XG.Plugin.Irc.Networks
 		/// </summary>
 		public string FormatQuery(string aTitle)
 		{
+			return FormatQuery(aTitle, _settings.Separator);
+		}
+
+		public static string FormatQuery(string aTitle, string aSeparator)
+		{
 			var words = new List<string>();
 			var word = new StringBuilder();
 			foreach (char c in (aTitle ?? "").ToLowerInvariant())
@@ -109,14 +114,14 @@ namespace XG.Plugin.Irc.Networks
 			var query = new StringBuilder();
 			foreach (string w in words)
 			{
-				int length = query.Length + (query.Length > 0 ? _settings.Separator.Length : 0) + w.Length;
+				int length = query.Length + (query.Length > 0 ? aSeparator.Length : 0) + w.Length;
 				if (length > MaxQueryLength)
 				{
 					break;
 				}
 				if (query.Length > 0)
 				{
-					query.Append(_settings.Separator);
+					query.Append(aSeparator);
 				}
 				query.Append(w);
 			}
@@ -127,11 +132,12 @@ namespace XG.Plugin.Irc.Networks
 		/// Queues the title for every bot group offering one of the categories, or for all groups
 		/// without categories, and returns the requests to wait for. Titles asked within
 		/// cacheHours and refused requests are left out: the packets XG knows are the answer then.
+		/// With a season the network's form of it is added (see NetworkDefinition.Season).
 		/// </summary>
-		public List<SearchRequest> Request(string aTitle, ICollection<string> aCategories)
+		public List<SearchRequest> Request(string aTitle, ICollection<string> aCategories, int? aSeason = null)
 		{
 			var requests = new List<SearchRequest>();
-			string query = FormatQuery(aTitle);
+			string query = FormatQuery(_network.SearchTitle(aTitle, aSeason));
 			if (query.Length == 0)
 			{
 				return requests;

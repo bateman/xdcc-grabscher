@@ -169,14 +169,14 @@ docker run -d \
 
 Only the address a bot announced may connect to a passive port; the port is closed again after the transfer or after 90 seconds without a connection. Without `XG_PASSIVE_DCC_PORTS`, passive offers are rejected as before, and bots which sent one are left out of the Prowlarr/Sonarr/Radarr search results for 7 days.
 
-## Network definitions and live search
+## Network definitions and search
 
 The bots of many networks never announce their packs and keep their lists to themselves: they only answer `xdcc search`. For such a network, put a definition in `/config/.config/XG/networks/<name>.json`. At start XG reads every `*.json` file there and
 
 - adds the server and the channels it does not have yet (a server or channel you disabled stays disabled), and turns off asking every bot in those channels for its version;
-- answers a Prowlarr/Sonarr/Radarr search with a title by asking one random bot of each bot group of the search's category for that title, and waits up to a minute for the answer. The packets the bot names are then found like announced ones. The RSS feed never asks a bot, and neither does a further page of results.
+- answers a Prowlarr/Sonarr/Radarr search with a title by looking the title up, in one of two ways, and waits up to a minute for the answer. The packets found are then returned like announced ones. The RSS feed never searches, and neither does a further page of results.
 
-So that XG does not look like a flood of requests, the limits are low by default: one message at a time per network, at least 60 seconds apart plus up to 30 random seconds, at most 100 in 24 hours, at most 5 searches waiting (a search beyond that gets the packets XG already knows), each title asked once in 6 hours (all season and episode searches of a series share one answer), and no search in the first 2 minutes after joining. A bot that says nothing for 30 seconds is replaced by another bot of its group.
+**On xdcc.eu** (`"xdccEu": {}`), for the networks [xdcc.eu](https://www.xdcc.eu/networks.php) indexes. One web request finds the packs of every such network, with their sizes, and no bot gets a message. XG keeps the rows of the definition's server (`server.host` as xdcc.eu writes it, e.g. `irc.arabaphenix.it`) and channels whose bot is in the channel right now; xdcc.eu keeps bots that left for days. Each query is sent once in 6 hours, at least 5 seconds apart, at most 300 in 24 hours. xdcc.eu shows at most 1000 rows: for a long series set `season`, so a season or episode search asks for that season only.
 
 ```json
 {
@@ -184,9 +184,22 @@ So that XG does not look like a flood of requests, the limits are low by default
   "name": "ArabaPhenix",
   "server": { "host": "irc.arabaphenix.it", "port": 6667 },
   "channels": [ "#arabafenice" ],
+  "season": "{season}x",
+  "xdccEu": {}
+}
+```
+
+**By asking the bots** (`"search": {...}` with `botGroups`), for the networks xdcc.eu does not index: XG asks one random bot of each bot group of the search's category. So that XG does not look like a flood of requests, the limits are low by default: one message at a time per network, at least 60 seconds apart plus up to 30 random seconds, at most 100 in 24 hours, at most 5 searches waiting (a search beyond that gets the packets XG already knows), each query asked once in 6 hours (all episode searches of a season, or of a series without `season`, share one answer), and no search in the first 2 minutes after joining. A bot that says nothing for 30 seconds is replaced by another bot of its group. Bots answer slowly, 2 to 4 seconds a line, so the answer for a whole series may not fit in `maxSeconds`: set `season`.
+
+```json
+{
+  "id": "example",
+  "server": { "host": "irc.example.net", "port": 6667 },
+  "channels": [ "#example" ],
+  "season": "{season}x",
   "search": { "noResult": "non ho trovato nulla" },
   "botGroups": [
-    { "name": "serie", "nick": "^ArA\\|SerieTv\\|\\d+$", "categories": [ "tv" ] }
+    { "name": "serie", "nick": "^Example\\|Serie\\|\\d+$", "categories": [ "tv" ] }
   ]
 }
 ```
@@ -198,6 +211,9 @@ So that XG does not look like a flood of requests, the limits are low by default
 | `enabled` | `true` | `false` leaves the file out |
 | `server.host`, `server.port` | port `6667` | Port 6697 means TLS with a valid certificate, as everywhere in XG; a network with a self-signed certificate needs its plain port |
 | `channels` | | Joined at start |
+| `season` | none | How release names write a season: `{season}x` for `3x01`, `s{season:2}e` for `S03E01`. A season or episode search adds it to the title |
+| `xdccEu` | none | Search on xdcc.eu; excludes `search` |
+| `xdccEu.url` | `https://www.xdcc.eu/search.php` | Only for the lab |
 | `botGroups[].nick` | | Regular expression for the nicks of bots that carry the same files; one of them is asked |
 | `botGroups[].categories` | | `tv`, `movies` or both: a TV search only asks `tv` groups, a search without category asks all |
 | `search.command` | `xdcc search {query}` | The private message to the bot |
@@ -208,11 +224,11 @@ So that XG does not look like a flood of requests, the limits are low by default
 | `search.minIntervalSeconds`, `search.jitterSeconds` | `60`, `30` | Between two messages to the bots of the network |
 | `search.maxPerDay` | `100` | Messages in 24 hours |
 | `search.queueLimit` | `5` | Searches waiting for their turn |
-| `search.cacheHours` | `6` | A title is not asked again for this long |
+| `search.cacheHours` | `6` | A query is not asked again for this long |
 | `search.replySeconds` | `30` | A bot silent this long is replaced by another one of its group |
 | `search.quietSeconds`, `search.maxSeconds` | `15`, `120` | The answer is complete when the bot is silent this long after its last line, at the latest after `maxSeconds` |
 
-A definition holds no credentials: XG uses the nick and NickServ password of its settings, the same on every network. A misspelled field or an invalid value keeps the file from being used, the log says why. The packets of an answer have no size (the indexer reports 0) until the bot's file offer brings it.
+A definition holds no credentials: XG uses the nick and NickServ password of its settings, the same on every network. A misspelled field or an invalid value keeps the file from being used, the log says why. The packets a bot names in its answer have no size (the indexer reports 0) until the bot's file offer brings it; xdcc.eu gives the sizes. Subtitles, `.nfo` files and pictures are never returned to an *Arr, they come next to the videos of a release.
 
 ## Prowlarr / Sonarr / Radarr integration
 
@@ -327,7 +343,7 @@ Packets you start yourself in the XG web interface have no category and stay in 
 - XG does not know whether a packet is a movie or an episode. The category comes from the request: movie searches are returned as Movies, TV searches as TV, other searches in the requested category or as Other (8000).
 - The publish date is when the packet started to offer its file (when XG first saw it, or when the bot put a different file under that pack number). Bots announce their packets over and over, so the announcement time would make old packets look new. The feed without a search term (RSS) is sorted the same way.
 - Bots reuse pack numbers. If a packet offers a different file by the time it is grabbed, the grab is refused, so the wrong file is never downloaded.
-- On a network with a [network definition](#network-definitions-and-live-search), a search with a title first asks one of its bots, so packs nobody announced are found too.
+- On a network with a [network definition](#network-definitions-and-search), a search with a title first looks it up on xdcc.eu or asks one of its bots, so packs nobody announced are found too.
 
 **Downloading**
 
@@ -361,7 +377,7 @@ The XG log (`docker logs xdcc-grabscher`) shows what happened to each grab: the 
 ### Known limitations
 
 - Text search only; no IMDb/TVDB/TMDB id lookups and no anime absolute episode numbers.
-- Packets found by a live search have no size until the transfer starts.
+- Packets a bot named in its answer to a search have no size until the transfer starts.
 - Removing a *downloading* item from the *Arr queue stops the XDCC transfer, and XG always deletes the partial file, even if the *Arr was asked to keep data.
 - XG has no pause or priorities. SABnzbd priorities are accepted but ignored.
 - Bots that only offer passive (reverse) DCC need forwarded ports, see [Passive DCC](#passive-dcc).

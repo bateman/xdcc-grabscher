@@ -54,22 +54,38 @@ namespace XG.Plugin.Irc
 		readonly Queue<string> _userToAskForVersion = new Queue<string>();
 		DateTime _lastAskForVersionTime = DateTime.Now;
 		DateTime _searchFrom = DateTime.MaxValue;
+		const int NicksSeconds = 10;
 
 		/// <summary>
-		/// The live search of the server's network, null if it has none.
+		/// The definition of the server's network, null if it has none.
+		/// </summary>
+		public Networks.NetworkDefinition Network { get; set; }
+
+		/// <summary>
+		/// The live search of the server's network, null if its bots are not asked.
 		/// </summary>
 		public Networks.BotSearch BotSearch { get; set; }
 
 		/// <summary>
-		/// Connected, and the channels were joined long enough ago to start asking bots.
+		/// The network is searched, by its bots or on xdcc.eu, and XG is connected and joined
+		/// its channels: long enough ago to start asking bots, or at all to know who is there.
 		/// </summary>
 		public bool SearchReady
 		{
 			get
 			{
 				var client = _client;
-				return BotSearch != null && client != null && client.IsConnected && DateTime.Now >= _searchFrom;
+				return (BotSearch != null || (Network != null && Network.XdccEu != null)) && client != null && client.IsConnected && DateTime.Now >= _searchFrom;
 			}
+		}
+
+		/// <summary>
+		/// The nicks in a channel, empty when XG is not there.
+		/// </summary>
+		public IList<string> ChannelUsers(string aChannel)
+		{
+			var client = _client;
+			return client != null ? client.ChannelUsers(aChannel) : new List<string>();
 		}
 
 		Server _server;
@@ -219,11 +235,11 @@ namespace XG.Plugin.Irc
 
 		void ClientOnChannelJoined(object sender, EventArgs<Model.Domain.Channel> e)
 		{
-			if (BotSearch != null && _searchFrom == DateTime.MaxValue)
+			if (_searchFrom == DateTime.MaxValue && (BotSearch != null || (Network != null && Network.XdccEu != null)))
 			{
-				// somebody who searches the moment he joins looks like a bot
-				_searchFrom = DateTime.Now.AddSeconds(BotSearch.Network.Search.WarmupSeconds);
-				_log.Info("search " + BotSearch.Network.Id + " starts at " + _searchFrom.ToString("HH:mm:ss"));
+				// somebody who searches the moment he joins looks like a bot; xdcc.eu only needs the list of nicks, which follows the join
+				_searchFrom = DateTime.Now.AddSeconds(BotSearch != null ? BotSearch.Network.Search.WarmupSeconds : NicksSeconds);
+				_log.Info("search " + (BotSearch != null ? BotSearch.Network.Id : Network.Id) + " starts at " + _searchFrom.ToString("HH:mm:ss"));
 			}
 
 			if (!string.IsNullOrWhiteSpace(e.Value1.MessageAfterConnect) && !_channelToSendMessageQueue.Contains(e.Value1))
@@ -537,7 +553,7 @@ if (!String.IsNullOrEmpty(commandForLog) &&
 				return;
 			}
 			search.Tick(
-				() => search.Network.Channels.SelectMany(c => client.ChannelUsers(c)).ToList(),
+				() => search.Network.Channels.SelectMany(c => ChannelUsers(c)).ToList(),
 				(bot, text) => client.SendMessage(bot, text));
 		}
 

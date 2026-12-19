@@ -55,6 +55,12 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 		/// </summary>
 		public static readonly TimeSpan LiveSearchWait = TimeSpan.FromSeconds(60);
 
+		// they come next to the videos of a release, an *Arr must not take one for an episode or a movie
+		static readonly HashSet<string> SideFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		{
+			".srt", ".sub", ".idx", ".ass", ".ssa", ".vtt", ".sup", ".nfo", ".sfv", ".md5", ".jpg", ".jpeg", ".png"
+		};
+
 		readonly Func<string, bool> _isValidApiKey;
 
 		public NewznabHandler(Func<string, bool> aIsValidApiKey)
@@ -120,14 +126,14 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 			// the RSS feed never asks a bot, every *Arr polls it every few minutes; nor does a further page
 			if (!aRequest.IsRecent && aRequest.Title.Count > 0 && aRequest.Offset == 0)
 			{
-				LiveSearch.Search(string.Join(" ", aRequest.Title), LiveSearchCategories(aRequest.Categories), LiveSearchWait);
+				LiveSearch.Search(string.Join(" ", aRequest.Title), aRequest.Season, LiveSearchCategories(aRequest.Categories), LiveSearchWait);
 			}
 			var result = Webserver.Search.Packets.GetResults(aRequest.Required, aRequest.Excluded, aRequest.AnyOf, aRequest.ShowOfflineBots, !PassiveDcc.Enabled, aRequest.Offset, aRequest.Limit, sort, true);
 
 			var items = new List<NewznabItem>();
 			foreach (var packet in result.Packets)
 			{
-				if (packet == null)
+				if (packet == null || IsSideFile(PacketTitle(packet)))
 				{
 					continue;
 				}
@@ -218,6 +224,15 @@ namespace XG.Plugin.Webserver.Compat.Newznab
 				var hash = sha1.ComputeHash(Encoding.UTF8.GetBytes(PacketTitle(aPacket) + "|" + PacketSize(aPacket)));
 				return BitConverter.ToString(hash, 0, 6).Replace("-", "").ToLowerInvariant();
 			}
+		}
+
+		/// <summary>
+		/// A subtitle, an info file or a picture, by the extension of its name.
+		/// </summary>
+		public static bool IsSideFile(string aName)
+		{
+			int dot = (aName ?? "").LastIndexOf('.');
+			return dot >= 0 && SideFiles.Contains(aName.Substring(dot).Trim());
 		}
 
 		public static string PacketTitle(Packet aPacket)

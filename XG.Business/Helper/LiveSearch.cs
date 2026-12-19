@@ -24,16 +24,17 @@ using System.Collections.Generic;
 namespace XG.Business.Helper
 {
 	/// <summary>
-	/// Asks the bots of the networks with a live search for a title.
+	/// Searches the networks with a definition for a title: asks their bots, or xdcc.eu.
 	/// </summary>
 	public interface ILiveSearchProvider
 	{
 		/// <summary>
-		/// Returns when the bots answered or after aMaxWait; the packets they named are in the model then.
+		/// Returns when the bots and xdcc.eu answered or after aMaxWait; the packets they named are in the model then.
 		/// </summary>
 		/// <param name="aTitle">the words of the search</param>
+		/// <param name="aSeason">the season of a tv search, null for none</param>
 		/// <param name="aCategories">tv, movies, or empty for every bot group</param>
-		void Search(string aTitle, ICollection<string> aCategories, TimeSpan aMaxWait);
+		void Search(string aTitle, int? aSeason, ICollection<string> aCategories, TimeSpan aMaxWait);
 	}
 
 	/// <summary>
@@ -52,12 +53,12 @@ namespace XG.Business.Helper
 			set { _provider = value; }
 		}
 
-		public static void Search(string aTitle, ICollection<string> aCategories, TimeSpan aMaxWait)
+		public static void Search(string aTitle, int? aSeason, ICollection<string> aCategories, TimeSpan aMaxWait)
 		{
 			var provider = _provider;
 			if (provider != null)
 			{
-				provider.Search(aTitle, aCategories, aMaxWait);
+				provider.Search(aTitle, aSeason, aCategories, aMaxWait);
 			}
 		}
 	}

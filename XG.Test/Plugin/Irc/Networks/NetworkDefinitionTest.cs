@@ -149,6 +149,46 @@ namespace XG.Test.Plugin.Irc.Networks
 			definition = Valid();
 			definition.Search.MinIntervalSeconds = 0;
 			AssertInvalid(definition, "minIntervalSeconds");
+
+			definition = Valid();
+			definition.XdccEu = new XdccEuDefinition();
+			AssertInvalid(definition, "exclude each other");
+
+			foreach (string season in new[] { "x", "{season} x", "{season}.x", "{season}xxxxxxxxx" })
+			{
+				definition = Valid();
+				definition.Season = season;
+				AssertInvalid(definition, "season must");
+			}
+		}
+
+		[Test]
+		public void XdccEuTest()
+		{
+			// arabaphenix as it is meant to run: searched on xdcc.eu, its bots never asked
+			var definition = NetworkDefinition.FromJson(@"{
+  ""id"": ""arabaphenix"",
+  ""server"": { ""host"": ""irc.arabaphenix.it"" },
+  ""channels"": [ ""#arabafenice"" ],
+  ""season"": ""{season}x"",
+  ""xdccEu"": {}
+}");
+			CollectionAssert.IsEmpty(definition.Validate());
+			Assert.IsNull(definition.Search);
+			Assert.AreEqual("https://www.xdcc.eu/search.php", definition.XdccEu.Url);
+			Assert.AreEqual("Alice in Borderland 3x", definition.SearchTitle("Alice in Borderland", 3));
+			Assert.AreEqual("Alice in Borderland", definition.SearchTitle("Alice in Borderland", null));
+
+			definition.Season = "s{season:2}e";
+			CollectionAssert.IsEmpty(definition.Validate());
+			Assert.AreEqual("The Diplomat s04e", definition.SearchTitle("The Diplomat", 4));
+			Assert.AreEqual("The Diplomat s12e", definition.SearchTitle("The Diplomat", 12));
+
+			foreach (string url in new[] { "", "ftp://www.xdcc.eu/search.php", "https://www.xdcc.eu/search.php?searchkey=x", "search.php" })
+			{
+				definition.XdccEu.Url = url;
+				AssertInvalid(definition, "xdccEu.url");
+			}
 		}
 
 		[Test]

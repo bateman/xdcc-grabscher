@@ -150,6 +150,7 @@
     <Compile Include="Plugin\Irc\Networks\BotSearchTest.cs" />
     <Compile Include="Plugin\Irc\Networks\NetworkDefinitionTest.cs" />
     <Compile Include="Plugin\Irc\Networks\SearchQueueTest.cs" />
+    <Compile Include="Plugin\Irc\Networks\XdccEuTest.cs" />
     <Compile Include="Plugin\Webserver\Compat\SyntheticNzbTest.cs" />
     <Compile Include="Plugin\Webserver\Compat\SabnzbdApi.cs" />
   </ItemGroup>
