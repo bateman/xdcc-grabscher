@@ -60,10 +60,12 @@ jobs:
           fi
           git fetch --no-tags "https://github.com/$UPSTREAM.git" "+refs/tags/$tag:refs/tags/$tag"
           fork="$(git rev-parse --short=7 HEAD)"
+          # the fork commit, which exists on GitHub; the merge exists only here
+          revision="$(git rev-parse HEAD)"
           git -c user.name=ci -c user.email=ci@localhost merge --no-edit "$tag"
           {
             echo "version=${tag#v}-$fork"
-            echo "revision=$(git rev-parse HEAD)"
+            echo "revision=$revision"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
