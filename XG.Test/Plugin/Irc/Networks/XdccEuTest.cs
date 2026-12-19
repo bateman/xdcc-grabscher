@@ -184,13 +184,16 @@ namespace XG.Test.Plugin.Irc.Networks
 				Row("irc.arabaphenix.it", "#altro", "ArA|SerieTv|02", 1, "Alice.In.Borderland.1x01.mkv")
 			};
 			var asked = new List<string>();
+			var absent = new List<string>();
 			int added = XdccEuSearch.AddPacks(rows, definition, server, name =>
 			{
 				asked.Add(name);
 				return new List<string> { "xg", "ara|serietv|02" };
-			}, new XG.Plugin.Irc.Parser.Types.Info.Packet());
+			}, new XG.Plugin.Irc.Parser.Types.Info.Packet(), absent);
 
 			Assert.AreEqual(1, added);
+			// only the network's own rows: another network or channel is not an absent bot
+			CollectionAssert.AreEqual(new[] { "ArA|SerieTv|09 in #arabafenice" }, absent);
 			CollectionAssert.AreEqual(new[] { "#arabafenice" }, asked, "the nicks of a channel are read once");
 			var bot = channel.Bot("ArA|SerieTv|02");
 			Assert.IsNotNull(bot);

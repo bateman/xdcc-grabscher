@@ -253,7 +253,8 @@ namespace XG.Plugin.Irc.Networks
 		/// Returns how many rows were added.
 		/// </summary>
 		/// <param name="aChannelUsers">the nicks in a channel of the server</param>
-		public static int AddPacks(IEnumerable<XdccEuRow> aRows, NetworkDefinition aNetwork, Server aServer, Func<string, IList<string>> aChannelUsers, Parser.Types.Info.Packet aPackets)
+		/// <param name="aAbsent">gets "bot in channel" for each row left out because its bot is not there</param>
+		public static int AddPacks(IEnumerable<XdccEuRow> aRows, NetworkDefinition aNetwork, Server aServer, Func<string, IList<string>> aChannelUsers, Parser.Types.Info.Packet aPackets, ICollection<string> aAbsent = null)
 		{
 			string host = NetworkDefinitions.HostName(aNetwork);
 			var channels = new HashSet<string>(aNetwork.Channels, StringComparer.OrdinalIgnoreCase);
@@ -274,6 +275,10 @@ namespace XG.Plugin.Irc.Networks
 				var channel = aServer.Channel(row.Channel);
 				if (channel == null || !nicks.Contains(row.Bot))
 				{
+					if (aAbsent != null)
+					{
+						aAbsent.Add(row.Bot + " in " + row.Channel);
+					}
 					continue;
 				}
 				aPackets.AddPacket(channel, row.Bot, row.Pack, row.Name, row.Size);

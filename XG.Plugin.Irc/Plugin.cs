@@ -234,12 +234,18 @@ namespace XG.Plugin.Irc
 			var added = new List<string>();
 			foreach (var connection in aConnections)
 			{
-				int count = Networks.XdccEuSearch.AddPacks(rows, connection.Network, connection.Server, connection.ChannelUsers, _xdccEuPackets);
+				var absent = new List<string>();
+				int count = Networks.XdccEuSearch.AddPacks(rows, connection.Network, connection.Server, connection.ChannelUsers, _xdccEuPackets, absent);
 				total += count;
 				// a server.host xdcc.eu writes differently keeps every row out
 				var other = count == 0 ? Networks.XdccEuSearch.OtherHosts(rows, connection.Network) : new List<string>();
 				string hosts = other.Count > 0 ? " (xdcc.eu names " + string.Join(", ", other) + " in its channels)" : "";
-				added.Add(count + " for " + connection.Network.Id + hosts);
+				// xdcc.eu keeps bots that left for days: without their names a listed pack looks lost
+				var bots = absent.Distinct().ToList();
+				string gone = count == 0 && bots.Count > 0
+					? " (" + absent.Count + " from bots not in the channel now: " + string.Join(", ", bots.Take(3)) + (bots.Count > 3 ? ", ..." : "") + ")"
+					: "";
+				added.Add(count + " for " + connection.Network.Id + hosts + gone);
 			}
 			_log.Info("xdcc.eu '" + aQuery + "': " + rows.Count + " packs, " + string.Join(", ", added) + "; the others are on other networks or channels, or their bot is not there");
 			return total;
