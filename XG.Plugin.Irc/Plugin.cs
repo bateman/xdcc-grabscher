@@ -87,7 +87,7 @@ namespace XG.Plugin.Irc
 					_botSearches[host] = new Networks.BotSearch(definition);
 				}
 			}
-			Networks.NetworkDefinitions.Apply(Servers, definitions);
+			Networks.NetworkDefinitions.Apply(Servers, definitions, Settings.Default.GetAppDataPath() + "networks.hosts");
 			LiveSearch.Provider = this;
 
 			foreach (Server server in Servers.All)
@@ -264,7 +264,11 @@ namespace XG.Plugin.Irc
 			{
 				var aServer = aEventArgs.Value2 as Server;
 				aServer.Enabled = false;
-				ServerDisconnect(aServer);
+				// a server removed at start, or a disabled one, has no connection to close
+				if (_connections.Any(c => c.Server == aServer))
+				{
+					ServerDisconnect(aServer);
+				}
 			}
 		}
 
