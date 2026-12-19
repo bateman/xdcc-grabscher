@@ -37,6 +37,25 @@ if ! ready; then
 fi
 sleep 5
 
+# The web interface's hubs need its login, the password cookie of the browser.
+# The config hub most of all: it returns every password, and the file handlers
+# it saves are run as commands. The lab keeps the default password.
+negotiate() {
+	curl -sS -o /dev/null -w '%{http_code}' ${2:+-b "xg.password=$2"} \
+		"$U/signalr/negotiate?clientProtocol=1.4&connectionData=%5B%7B%22name%22%3A%22$1%22%7D%5D"
+}
+page=$(curl -sS -o /dev/null -w '%{redirect_url}' "$U/")
+salt=$(curl -sS -H 'Accept-Language: en' "${page%index.html}js/config/config.js" | sed -n "s/.*'SALT', '\([0-9a-f]*\)'.*/\1/p")
+[[ -n "$salt" ]] || { echo "FAIL: no salt in config.js below $page"; exit 1; }
+cookie=$(printf '%s' "${salt}xgisgreat${salt}" | sha256sum | cut -d' ' -f1)
+for hub in confighub externalhub packethub; do
+	code=$(negotiate "$hub")
+	[[ $code == 401 || $code == 403 ]] || { echo "FAIL: $hub connects without login (HTTP $code)"; exit 1; }
+	code=$(negotiate "$hub" "$cookie")
+	[[ $code == 200 ]] || { echo "FAIL: $hub refuses the login cookie (HTTP $code)"; exit 1; }
+done
+echo "ok   no hub connects without login, all with it"
+
 grab() {
 	local link
 	link=$(curl -sS "$U/newznab/api?t=search&q=$1&apikey=$K" | grep -o '<link>[^<]*t=get[^<]*' | head -1 | sed 's/<link>//; s/&amp;/\&/g' || true)
