@@ -164,6 +164,22 @@ namespace XG.Test.Plugin.Webserver.V1
 		}
 
 		[Test]
+		public void ErrorCodeIsNullWithoutError()
+		{
+			var channel = _bot.Parent;
+			var server = channel.Parent;
+			Assert.IsNull(Map.Server(server).ErrorCode);
+			Assert.IsNull(Map.Channel(channel).ErrorCode);
+			Assert.AreEqual(1, Map.Server(server).ChannelCount);
+			Assert.AreEqual(1, Map.Channel(channel).BotCount);
+
+			server.ErrorCode = SocketErrorCode.ConnectionRefused;
+			channel.ErrorCode = 474;
+			Assert.AreEqual(SocketErrorCode.ConnectionRefused, Map.Server(server).ErrorCode);
+			Assert.AreEqual(474, Map.Channel(channel).ErrorCode);
+		}
+
+		[Test]
 		public void ClientFromUserAgent()
 		{
 			Assert.AreEqual("Sonarr", CompatJob.ClientFromUserAgent("Sonarr/4.0.11.2680 (ubuntu 22.04)"));

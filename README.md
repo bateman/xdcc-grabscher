@@ -14,6 +14,8 @@ It still reports itself as **XG 3.3.3.2**.
 ### XDCCGetarr (in progress)
 
 - A **new web interface** under `/v2/`, built on Sonarr's components and styles (React, Vite; source and its notice in [ui/](ui/README.md)). It grows page by page, and the old interface at `/` stays until the new one does everything it does. Today: login, Networks, System status
+- A JSON API under `/api/v1`, with a SignalR hub `messages`, for the new interface ([Web API v1](#web-api-v1-for-the-new-ui)). SABnzbd jobs now remember which application added them (its User-Agent name)
+- Packets sorted by name are sorted by the whole name: the old interface sorted them by one of the words in it
 
 ### 3.3.3.2
 
@@ -404,8 +406,8 @@ A JSON API below `/api/v1` for the new web interface, next to the old one, which
 | Route | Answer |
 | --- | --- |
 | `GET /system/status` | `{version, startTime, uptimeSeconds, runtime}` |
-| `GET /servers`, `POST /servers` `{name, port?}`, `PUT /servers/{guid}` `{enabled}`, `DELETE /servers/{guid}` | `{guid, name, port, enabled, connected, errorCode, channelCount}`; the port defaults to 6667, 6697 for `ircs://` |
-| `GET /channels?server={guid}`, `POST /channels` `{serverGuid, name}`, `PUT /channels/{guid}` `{enabled?, askForVersion?}`, `DELETE /channels/{guid}` | `{guid, serverGuid, name, enabled, connected, userCount, topic, errorCode, botCount, askForVersion}` |
+| `GET /servers`, `POST /servers` `{name, port?}`, `PUT /servers/{guid}` `{enabled}`, `DELETE /servers/{guid}` | `{guid, name, port, enabled, connected, errorCode, channelCount}`; the port defaults to 6667, 6697 for `ircs://`; `errorCode` is the socket error of the last connection (`connectionRefused`), `null` while there is none |
+| `GET /channels?server={guid}`, `POST /channels` `{serverGuid, name}`, `PUT /channels/{guid}` `{enabled?, askForVersion?}`, `DELETE /channels/{guid}` | `{guid, serverGuid, name, enabled, connected, userCount, topic, errorCode, botCount, askForVersion}`; `errorCode` is the IRC numeric of the last refusal (474 banned), `null` while there is none |
 | `GET /bots?channel={guid}` | `{guid, channelGuid, name, enabled, connected, state, queuePosition, queueTime, speed, packetCount, lastMessage, lastMessageTime, lastContact, infoSpeedMax, infoSpeedCurrent, infoSlotTotal, infoSlotCurrent, infoQueueTotal, infoQueueCurrent, hasNetworkProblems, offersPassiveDccOnly}` |
 | `GET /packets?term=&size=&bot={guid}&offline=false&page=1&pageSize=50&sortKey=name&sortDirection=ascending` | a page (below) of `{guid, botGuid, botName, channelName, serverName, id, name, size, enabled, connected, lastUpdated, lastMentioned, downloading, progress}`: the search of the old interface (`**` wildcards, `-word`), or the packets of `bot`; `sortKey` is `name`, `id`, `size`, `lastUpdated` or `lastMentioned`, `progress` is percent |
 | `PUT /packets/{guid}` `{enabled}` | starts (`true`) or cancels the download, answers the packet |

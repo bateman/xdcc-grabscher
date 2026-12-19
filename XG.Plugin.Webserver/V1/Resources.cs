@@ -37,7 +37,8 @@ namespace XG.Plugin.Webserver.V1
 		public int Port { get; set; }
 		public bool Enabled { get; set; }
 		public bool Connected { get; set; }
-		public SocketErrorCode ErrorCode { get; set; }
+		/// <summary>null while there is no error</summary>
+		public SocketErrorCode? ErrorCode { get; set; }
 		public int ChannelCount { get; set; }
 	}
 
@@ -50,7 +51,8 @@ namespace XG.Plugin.Webserver.V1
 		public bool Connected { get; set; }
 		public int UserCount { get; set; }
 		public string Topic { get; set; }
-		public int ErrorCode { get; set; }
+		/// <summary>the IRC numeric of the last refusal (474 banned, ...), null while there is none</summary>
+		public int? ErrorCode { get; set; }
 		public int BotCount { get; set; }
 		public bool AskForVersion { get; set; }
 	}
@@ -213,7 +215,7 @@ namespace XG.Plugin.Webserver.V1
 				Port = aServer.Port,
 				Enabled = aServer.Enabled,
 				Connected = aServer.Connected,
-				ErrorCode = aServer.ErrorCode,
+				ErrorCode = aServer.ErrorCode == SocketErrorCode.None ? (SocketErrorCode?)null : aServer.ErrorCode,
 				ChannelCount = aServer.ChildCount
 			};
 		}
@@ -229,7 +231,7 @@ namespace XG.Plugin.Webserver.V1
 				Connected = aChannel.Connected,
 				UserCount = aChannel.UserCount,
 				Topic = aChannel.Topic,
-				ErrorCode = aChannel.ErrorCode,
+				ErrorCode = aChannel.ErrorCode == 0 ? (int?)null : aChannel.ErrorCode,
 				BotCount = aChannel.ChildCount,
 				AskForVersion = aChannel.AskForVersion
 			};
